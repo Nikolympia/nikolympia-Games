@@ -377,85 +377,227 @@
     { label: () => '▼ Descend', x: PX + 132, y: 408, w: 112, h: 30, fn: () => descend(), col: '#f59e0b' },
   ];
 
+  function tween(o, dt) {
+    if (o.rx == null || Math.abs(o.rx - o.x) > 2 || Math.abs(o.ry - o.y) > 2) { o.rx = o.x; o.ry = o.y; return; }
+    const k = Math.min(1, dt * 20);
+    o.rx += (o.x - o.rx) * k; o.ry += (o.y - o.ry) * k;
+  }
   function update(dt) {
-    for (const m of mons || []) if (m.flash > 0) m.flash -= dt;
+    tween(pl, dt);
+    for (const m of mons || []) { tween(m, dt); if (m.flash > 0) m.flash -= dt; }
     for (let i = projectiles.length - 1; i >= 0; i--) { projectiles[i].t += dt * 4; if (projectiles[i].t >= 1) projectiles.splice(i, 1); }
     A.hud(`<span class="nk-h"><span>Floor</span><b>${floor}</b></span><span class="nk-h"><span>HP</span><b>${Math.max(0, pl.hp)}/${pl.max}</b></span><span class="nk-h"><span>Lv</span><b>${pl.lvl}</b></span><span class="nk-h"><span>Gold</span><b>${pl.gold}</b></span>`);
   }
 
-  const ITEM_G = { gold: ['$', '#fde047'], potion: ['!', '#f87171'], blast: ['?', '#fb923c'], blink: ['?', '#38bdf8'], mapsc: ['?', '#a3e635'], weapon: ['/', '#e879f9'], armor: [']', '#38bdf8'], trap: ['^', '#f87171'] };
-  function render(c) {
-    c.fillStyle = '#07060a'; c.fillRect(0, 0, W, H);
-    if (!map) { NKArcade.glowText(c, 'CRYPT DELVER', W / 2, H / 2, 60, '#f59e0b'); return; }
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-      if (!seen[y][x]) continue;
-      const v = vis[y][x];
-      if (map[y][x] === 1) {
-        if (!neighborsFloor(x, y)) continue;
-        c.fillStyle = v ? '#3b3443' : '#1d1a22'; c.fillRect(x * T, y * T, T, T);
-        c.fillStyle = v ? '#4a4254' : '#231f29'; c.fillRect(x * T, y * T, T, 6);
+  // ─── Pixel art (16×16, drawn at 2× = one 32px tile) ───
+  const SPR = {
+    hero: [['................', '.....AAAAAA.....', '....AABBBBAA....', '....ABCCCCBA....', '....ABCDDCBA....', '....AABBBBAA....', '.....AAAAAA.....', '...EEFFFFFFEE...', '..KEFFGGGGFFEH..', '.KKKFFFGGFFF.H..', '.KLKFFFFFFFF.H..', '.KKK.FFFFFF.MMM.', '..K..II..II..N..', '.....II..II.....', '....JJJ..JJJ....', '................'],
+      { A: '#334155', B: '#94a3b8', C: '#0f172a', D: '#fbbf24', E: '#ca8a04', F: '#2563eb', G: '#fde047', H: '#e2e8f0', I: '#1e293b', J: '#57534e', K: '#92400e', L: '#fde047', M: '#78350f', N: '#a16207' }],
+    rat: [['................', '................', '................', '................', '................', '................', '.........AA.....', '.......AABBA....', '..C...ABBBBBA...', '.C...ABBBBBBDA..', '.C..ABBBBBBBBBE.', '..CCABBBBBBBBA..', '....AABBBBBAA...', '.....F.F..F.F...', '................', '................'],
+      { A: '#44403c', B: '#a8a29e', C: '#f9a8d4', D: '#ef4444', E: '#f472b6', F: '#57534e' }],
+    bat: [['................', '................', '................', '.A............A.', '.AA...B..B...AA.', '.AAA..BBBB..AAA.', '.AAAABBBBBBAAAA.', '..AAABCBBCBAAA..', '...AA.BBBB.AA...', '...A..BDDB..A...', '.......BB.......', '................', '................', '................', '................', '................'],
+      { A: '#6d28d9', B: '#3b0764', C: '#fde047', D: '#f5f5f4' }],
+    goblin: [['................', '.....AAAAAA.....', '..B.ACCCCCCA.B..', '..BBCCDCCDCCBB..', '....CCCCCCCC....', '....CCEEEECC....', '.....CCCCCC.....', '....FFFFFFFF....', '...CFFGGGGFFC...', '...C.FFFFFF.C.H.', '...C.FFFFFF.CHH.', '.....II..II..H..', '.....II..II.....', '....JJJ..JJJ....', '................', '................'],
+      { A: '#365314', B: '#65a30d', C: '#84cc16', D: '#dc2626', E: '#fef9c3', F: '#78350f', G: '#a16207', H: '#d6d3d1', I: '#422006', J: '#292524' }],
+    slime: [['................', '................', '................', '................', '................', '......AAAA......', '....AABBBBAA....', '...ABBCBBBBBA...', '..ABBCCBBBBBBA..', '..ABBBBDBBDBBA..', '.ABBBBBDBBDBBBA.', '.ABBBBBBBBBBBBA.', '.ABBBBEEEEBBBBA.', '..ABBBBBBBBBBA..', '...AAAAAAAAAA...', '................'],
+      { A: '#14532d', B: '#4ade80', C: '#dcfce7', D: '#052e16', E: '#166534' }],
+    skeleton: [['.....AAAAAA.....', '....ABBBBBBA....', '....BCCBBCCB....', '....BCCBBCCB....', '....ABBDDBBA....', '.....BEBEBB.....', '......AAAA......', '....B.BBBB.B....', '...B..A..A..B.F.', '...B..BBBB..BFF.', '......A..A....F.', '......BBBB......', '.....B....B.....', '.....B....B.....', '....BB....BB....', '................'],
+      { A: '#a8a29e', B: '#f5f5f4', C: '#1c1917', D: '#57534e', E: '#44403c', F: '#cbd5e1' }],
+    archer: [['.....AAAAAA.....', '....ABBBBBBA....', '....BCCBBCCB.F..', '....BCCBBCCB..F.', '....ABBDDBBA...F', '.....BEBEBB....F', '......AAAA.....F', '....B.BBBBGGGGGF', '...B..A..A.....F', '...B..BBBB.....F', '......A..A....F.', '......BBBB...F..', '.....B....B.....', '.....B....B.....', '....BB....BB....', '................'],
+      { A: '#a16207', B: '#fde68a', C: '#1c1917', D: '#78350f', E: '#44403c', F: '#92400e', G: '#e5e7eb' }],
+    orc: [['................', '....AAAAAAAA....', '...ACCCCCCCCA...', '...CCDCCCCDCC...', '...CCCCCCCCCC...', '...CEFCCCCFEC...', '....CCCCCCCC....', '..GGHHHHHHHHGG..', '.CGHHHHHHHHHHGC.', '.CC.HHHIIHHH.CCJ', '.CC.HHHHHHHH.CJJ', '....HHHHHHHH..JJ', '....KKK..KKK..L.', '....KKK..KKK..L.', '...LLLL..LLLL...', '................'],
+      { A: '#14532d', B: '#000', C: '#15803d', D: '#fde047', E: '#fef3c7', F: '#fef3c7', G: '#57534e', H: '#7c2d12', I: '#a8a29e', J: '#cbd5e1', K: '#292524', L: '#44403c' }],
+    wraith: [['......AAAA......', '....AABBBBAA....', '...ABBBBBBBBA...', '...ABCCBBCCBA...', '...ABCDBBCDBA...', '...ABBBBBBBBA...', '..ABBBEEEEBBBA..', '..ABBBBBBBBBBA..', '.ABBBBBBBBBBBBA.', '.ABBBBBBBBBBBBA.', 'ABBBBBBBBBBBBBBA', 'ABBBBBBBBBBBBBBA', 'ABB.BBB.BBB.BBBA', 'AB...B...B...BBA', 'A...............', '................'],
+      { A: '#1e3a8a', B: '#93c5fd', C: '#0f172a', D: '#e0f2fe', E: '#1e40af' }],
+    mage: [['.......A........', '......AAA.......', '.....AABAA......', '....AAAAAAA.....', '...AAAAAAAAA....', '..CCCCCCCCCCC.G.', '....DEEDEED...G.', '....DDDDDDD..HGH', '...AAAAAAAAA..G.', '..AAAAFAAFAAA.G.', '..AAAAAFFAAAAAG.', '..AAAAAAAAAAA.G.', '..AAAAAAAAAAA.G.', '..AAAAAAAAAAA.G.', '..CCCCCCCCCCC.G.', '................'],
+      { A: '#7e22ce', B: '#fde047', C: '#3b0764', D: '#1c1917', E: '#e879f9', F: '#fde047', G: '#78350f', H: '#f0abfc' }],
+    lich: [['...A.A..A.A.....', '...AAAAAAAA.....', '...BBBBBBBB.....', '..BCCBBBBCCB....', '..BCDBBBBCDB....', '..BBBBEEBBBB....', '...BFBFBFBB..G..', '..HHHHHHHHHH.GGG', '.HHIHHHHHHIHH.G.', '.HHHHHJJHHHHH.G.', '.HHHHHJJHHHHH.G.', '.HHHHHHHHHHHH.G.', '.HHHHHHHHHHHH.G.', '.HHHHHHHHHHHH.G.', 'HHHHHHHHHHHHHHG.', '................'],
+      { A: '#fbbf24', B: '#e7e5e4', C: '#0c0a09', D: '#f43f5e', E: '#57534e', F: '#44403c', G: '#be123c', H: '#4c0519', I: '#fbbf24', J: '#f43f5e' }],
+    dragon: [['................', 'AA..........BB..', 'AAA.......CBBBB.', '.AAA.....CCBDBBE', '..AAA...CCCBBBBB', '...AAAACCCCBBFFF', '....AACCCCC.....', '....CCCCCCCAA...', '...CCGGGGCCAAA..', '..CCGGGGGGCCAAA.', '..CCGGGGGGCC.AA.', '.CC.CCCCCC.CC...', '.C...CC.CC...C..', 'CC..HH...HH..CC.', 'C...H.....H...C.', '................'],
+      { A: '#991b1b', B: '#dc2626', C: '#ef4444', D: '#fde047', E: '#f5f5f4', F: '#fb923c', G: '#fca5a5', H: '#7f1d1d' }],
+  };
+  const sprImg = (k) => NKArcade.pixelSprite('cd' + k, SPR[k][0], SPR[k][1], 2);
+  function itemSprite(type) {
+    return NKArcade.sprite('it' + type, 32, 32, (g) => {
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(16, 26, 9, 3, 0, 0, 7); g.fill();
+      if (type === 'gold') {
+        [[11, 20], [20, 20], [15, 15], [16, 22]].forEach(([x, y]) => { const gr = g.createRadialGradient(x - 1, y - 1, 0.5, x, y, 5); gr.addColorStop(0, '#fef9c3'); gr.addColorStop(0.6, '#facc15'); gr.addColorStop(1, '#a16207'); g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, 5, 3.5, 0, 0, 7); g.fill(); });
+      } else if (type === 'potion') {
+        g.fillStyle = '#d6d3d1'; g.fillRect(13, 6, 6, 5); g.fillStyle = '#92400e'; g.fillRect(13, 4, 6, 3);
+        const gr = g.createRadialGradient(13, 16, 1, 16, 19, 8); gr.addColorStop(0, '#fecaca'); gr.addColorStop(0.5, '#ef4444'); gr.addColorStop(1, '#7f1d1d');
+        g.fillStyle = gr; g.beginPath(); g.arc(16, 19, 7.5, 0, 7); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(12, 15, 2, 4);
+      } else if (type === 'blast' || type === 'blink' || type === 'mapsc') {
+        const col = type === 'blast' ? '#f97316' : type === 'blink' ? '#38bdf8' : '#84cc16';
+        g.fillStyle = '#fef3c7'; g.fillRect(8, 9, 16, 14); g.fillStyle = '#d6c7a1'; g.fillRect(6, 8, 4, 16); g.fillRect(22, 8, 4, 16);
+        g.fillStyle = '#a8a29e'; for (let i = 0; i < 4; i++) g.fillRect(11, 12 + i * 3, 10 - (i % 2) * 3, 1);
+        g.fillStyle = col; g.beginPath(); g.arc(16, 23, 3, 0, 7); g.fill();
+      } else if (type === 'weapon') {
+        g.save(); g.translate(16, 16); g.rotate(-0.78);
+        const gr = g.createLinearGradient(-2, 0, 2, 0); gr.addColorStop(0, '#f8fafc'); gr.addColorStop(1, '#94a3b8');
+        g.fillStyle = gr; g.fillRect(-2, -13, 4, 18); g.beginPath(); g.moveTo(-2, -13); g.lineTo(0, -16); g.lineTo(2, -13); g.fill();
+        g.fillStyle = '#ca8a04'; g.fillRect(-6, 5, 12, 3); g.fillStyle = '#78350f'; g.fillRect(-1.5, 8, 3, 6); g.fillStyle = '#fde047'; g.fillRect(-2, 13, 4, 3);
+        g.restore();
+      } else if (type === 'armor') {
+        const gr = g.createLinearGradient(8, 6, 24, 26); gr.addColorStop(0, '#e2e8f0'); gr.addColorStop(1, '#475569');
+        g.fillStyle = gr; g.beginPath(); g.moveTo(8, 8); g.lineTo(13, 6); g.lineTo(16, 9); g.lineTo(19, 6); g.lineTo(24, 8); g.lineTo(23, 15); g.lineTo(21, 15); g.lineTo(21, 25); g.lineTo(11, 25); g.lineTo(11, 15); g.lineTo(9, 15); g.closePath(); g.fill();
+        g.fillStyle = '#38bdf8'; g.fillRect(15, 12, 2, 8);
+      } else if (type === 'trap') {
+        g.fillStyle = '#292524'; g.fillRect(6, 20, 20, 4);
+        g.fillStyle = '#d6d3d1'; for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(7 + i * 5, 21); g.lineTo(9.5 + i * 5, 12); g.lineTo(12 + i * 5, 21); g.fill(); }
+        g.fillStyle = '#991b1b'; g.fillRect(9, 13, 1, 2);
+      }
+    });
+  }
+  function floorTile(v) {
+    return NKArcade.sprite('fl' + v, T, T, (g) => {
+      const r = NKArcade.rng(100 + v);
+      g.fillStyle = '#1b1720'; g.fillRect(0, 0, T, T);
+      const st = [[1, 1, 14, 14], [17, 1, 14, 14], [1, 17, 14, 14], [17, 17, 14, 14]];
+      st.forEach(([x, y, w, h]) => {
+        const l = 13 + r() * 6;
+        g.fillStyle = `hsl(270,8%,${l}%)`; g.fillRect(x, y, w, h);
+        g.fillStyle = 'rgba(255,255,255,.05)'; g.fillRect(x, y, w, 1);
+        g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x, y + h - 1, w, 1);
+        for (let i = 0; i < 10; i++) { g.fillStyle = `rgba(0,0,0,${r() * 0.25})`; g.fillRect(x + r() * w, y + r() * h, 1, 1); }
+      });
+      if (v === 3) { g.strokeStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.moveTo(4, 6); g.lineTo(10, 12); g.lineTo(9, 18); g.stroke(); }
+      if (v === 5) { g.fillStyle = 'rgba(132,204,22,.25)'; for (let i = 0; i < 8; i++) g.fillRect(r() * T, r() * T, 2, 1); }
+    }, 2);
+  }
+  function wallTile(front, v) {
+    return NKArcade.sprite('wl' + front + v, T, T, (g) => {
+      const r = NKArcade.rng(300 + v);
+      if (front) {
+        g.fillStyle = '#2a2430'; g.fillRect(0, 0, T, T);
+        for (let row = 0; row < 4; row++) {
+          const off = row % 2 ? 8 : 0;
+          for (let x = -off; x < T; x += 16) {
+            const l = 22 + r() * 8;
+            g.fillStyle = `hsl(265,10%,${l}%)`; g.fillRect(x + 1, row * 8 + 1, 14, 6);
+            g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(x + 1, row * 8 + 1, 14, 1);
+          }
+        }
+        const sh = g.createLinearGradient(0, 0, 0, T); sh.addColorStop(0, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,.35)');
+        g.fillStyle = sh; g.fillRect(0, 0, T, T);
       } else {
-        c.fillStyle = v ? ((x + y) % 2 ? '#1c1820' : '#1f1a24') : '#0f0d12'; c.fillRect(x * T, y * T, T, T);
+        g.fillStyle = '#3a3342'; g.fillRect(0, 0, T, T);
+        for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${r() * 0.12})`; g.fillRect(r() * T, r() * T, 2, 2); }
+        g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(0, 0, T, 2);
+      }
+    }, 2);
+  }
+
+  let mapCanvas = null, mapFloor = -1;
+  function buildMapCanvas() {
+    const c = document.createElement('canvas'); c.width = PX * 2; c.height = MH * T * 2;
+    const g = c.getContext('2d'); g.scale(2, 2);
+    const r = NKArcade.rng(floor * 97 + 13);
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+      if (map[y][x] === 0) g.drawImage(floorTile((r() * 6) | 0), x * T, y * T, T, T);
+      else if (neighborsFloor(x, y)) {
+        const front = at(x, y + 1) === 0;
+        g.drawImage(wallTile(front, (r() * 3) | 0), x * T, y * T, T, T);
+        if (front && r() < 0.12) { g.fillStyle = '#57534e'; g.fillRect(x * T + 14, y * T + 10, 4, 10); }
       }
     }
-    // stairs, shrines, items
-    if (seen[stairs.y][stairs.x]) { c.fillStyle = bossAlive ? '#7f1d1d' : '#f59e0b'; c.font = '900 22px system-ui'; c.fillText('▼', stairs.x * T + T / 2, stairs.y * T + T / 2 + 1); }
-    for (const s of shrines) if (seen[s.y][s.x]) { c.fillStyle = s.used ? '#57534e' : '#fde047'; c.font = '900 20px system-ui'; c.fillText('✦', s.x * T + T / 2, s.y * T + T / 2); }
+    // ambient occlusion under walls
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (map[y][x] === 0 && at(x, y - 1) === 1) {
+      const gr = g.createLinearGradient(0, y * T, 0, y * T + 10); gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(x * T, y * T, T, 10);
+    }
+    mapCanvas = c; mapFloor = floor;
+  }
+  function drawEnt(c, img, x, y, scale, bob) {
+    const s = 32 * (scale || 1);
+    c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(x + T / 2, y + T - 3, s * 0.32, 3.5, 0, 0, 7); c.fill();
+    c.drawImage(img, x + T / 2 - s / 2, y + T - s - 1 + (bob || 0), s, s);
+  }
+  function render(c) {
+    c.fillStyle = '#050407'; c.fillRect(0, 0, W, H);
+    if (!map) { NKArcade.glowText(c, 'CRYPT DELVER', W / 2, H / 2 - 30, 60, '#f59e0b'); ['hero', 'skeleton', 'orc', 'mage', 'dragon'].forEach((k, i) => c.drawImage(sprImg(k), W / 2 - 200 + i * 84, H / 2 + 30, 64, 64)); return; }
+    if (mapFloor !== floor || !mapCanvas) buildMapCanvas();
+    c.save(); c.beginPath(); c.rect(0, 0, PX, MH * T); c.clip();
+    c.drawImage(mapCanvas, 0, 0, PX, MH * T);
+    const t = A.time;
+    // stairs & shrines
+    if (seen[stairs.y][stairs.x]) {
+      const sx = stairs.x * T, sy = stairs.y * T;
+      c.fillStyle = '#0c0a09'; c.fillRect(sx + 3, sy + 3, T - 6, T - 6);
+      for (let i = 0; i < 4; i++) { c.fillStyle = `hsl(30,15%,${30 - i * 6}%)`; c.fillRect(sx + 5 + i * 2, sy + 5 + i * 5, T - 10 - i * 4, 4); }
+      if (!bossAlive) NKArcade.glow(c, sx + T / 2, sy + T / 2, 30, '#f59e0b', 0.25 + Math.sin(t * 3) * 0.08);
+      else { c.strokeStyle = '#7f1d1d'; c.lineWidth = 2; c.strokeRect(sx + 3, sy + 3, T - 6, T - 6); c.lineWidth = 1; }
+    }
+    for (const sh of shrines) if (seen[sh.y][sh.x]) {
+      const sx = sh.x * T, sy = sh.y * T;
+      c.fillStyle = '#57534e'; c.fillRect(sx + 9, sy + 14, 14, 16); c.fillStyle = '#78716c'; c.fillRect(sx + 7, sy + 12, 18, 4);
+      if (!sh.used) { NKArcade.glow(c, sx + T / 2, sy + 8, 22, '#fde047', 0.5 + Math.sin(t * 4) * 0.2); c.fillStyle = '#fef08a'; c.beginPath(); c.arc(sx + T / 2, sy + 8, 4, 0, 7); c.fill(); }
+    }
     for (const it of items) {
       if (!vis[it.y][it.x] || it.hidden) continue;
-      const [ch, col] = ITEM_G[it.type];
-      c.fillStyle = col; c.font = '900 20px monospace'; c.fillText(ch, it.x * T + T / 2, it.y * T + T / 2 + 1);
+      if (it.type !== 'trap') NKArcade.glow(c, it.x * T + T / 2, it.y * T + T / 2, 18, it.type === 'gold' ? '#fde047' : '#ffffff', 0.15);
+      c.drawImage(itemSprite(it.type), it.x * T, it.y * T + (it.type === 'trap' ? 0 : Math.sin(t * 3 + it.x) * 1.5), T, T);
     }
     for (const m of mons) {
       if (!vis[m.y][m.x]) continue;
-      const cx = m.x * T + T / 2, cy = m.y * T + T / 2;
-      if (m.boss) { c.fillStyle = 'rgba(244,63,94,.18)'; c.beginPath(); c.arc(cx, cy, 18 + Math.sin(A.time * 4) * 2, 0, 7); c.fill(); }
-      c.fillStyle = m.flash > 0 ? '#fff' : m.col; c.font = `900 ${m.boss ? 26 : 22}px monospace`;
-      c.fillText(m.ch, cx, cy + 1);
-      if (m.hp < m.max) { c.fillStyle = '#000a'; c.fillRect(m.x * T + 3, m.y * T + 1, T - 6, 3); c.fillStyle = '#f43f5e'; c.fillRect(m.x * T + 3, m.y * T + 1, (T - 6) * m.hp / m.max, 3); }
-      if (!m.awake) { c.fillStyle = '#94a3b8'; c.font = '10px system-ui'; c.fillText('z', cx + 10, cy - 10); }
+      const rx = (m.rx != null ? m.rx : m.x) * T, ry = (m.ry != null ? m.ry : m.y) * T;
+      const sc = m.boss ? 1.45 : 1;
+      if (m.boss) NKArcade.glow(c, rx + T / 2, ry + T / 2, 44, '#f43f5e', 0.3 + Math.sin(t * 3) * 0.1);
+      const bob = m.k === 'bat' || m.k === 'wraith' ? Math.sin(t * 6 + m.x) * 3 - 4 : m.k === 'slime' ? Math.abs(Math.sin(t * 4 + m.y)) * -2 : 0;
+      drawEnt(c, sprImg(m.k), rx, ry, sc, bob);
+      if (m.flash > 0) NKArcade.glow(c, rx + T / 2, ry + T / 2, 22, '#ffffff', 0.9);
+      if (m.hp < m.max) { c.fillStyle = '#000b'; c.fillRect(rx + 3, ry - (m.boss ? 12 : 3), T - 6, 4); c.fillStyle = '#f43f5e'; c.fillRect(rx + 3, ry - (m.boss ? 12 : 3), (T - 6) * m.hp / m.max, 4); }
+      if (!m.awake) { c.fillStyle = 'rgba(203,213,225,.85)'; c.font = '700 10px system-ui'; c.textAlign = 'center'; c.fillText('z', rx + T - 4, ry + 4 - (t * 6 % 6)); }
     }
-    for (const p of projectiles) { c.fillStyle = p.col; c.beginPath(); c.arc(p.x + (p.tx - p.x) * p.t, p.y + (p.ty - p.y) * p.t, 4, 0, 7); c.fill(); }
-    if (!dead) {
-      const cx = pl.x * T + T / 2, cy = pl.y * T + T / 2;
-      const glow = c.createRadialGradient(cx, cy, 4, cx, cy, 120);
-      glow.addColorStop(0, 'rgba(245,158,11,.12)'); glow.addColorStop(1, 'transparent');
-      c.fillStyle = glow; c.fillRect(cx - 120, cy - 120, 240, 240);
-      c.fillStyle = '#fbbf24'; c.font = '900 24px monospace'; c.fillText('@', cx, cy + 1);
+    for (const p of projectiles) { const x = p.x + (p.tx - p.x) * p.t, y = p.y + (p.ty - p.y) * p.t; NKArcade.glow(c, x, y, 12, p.col, 0.9); c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, 2.5, 0, 7); c.fill(); }
+    const prx = (pl.rx != null ? pl.rx : pl.x) * T, pry = (pl.ry != null ? pl.ry : pl.y) * T;
+    if (!dead) drawEnt(c, sprImg('hero'), prx, pry, 1, 0);
+    // fog of war + torch light
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+      if (!seen[y][x]) { c.fillStyle = '#050407'; c.fillRect(x * T, y * T, T, T); continue; }
+      if (!vis[y][x]) { c.fillStyle = 'rgba(5,4,7,.72)'; c.fillRect(x * T, y * T, T, T); continue; }
+      const d = Math.hypot(x - pl.x, y - pl.y);
+      if (d > 2.5) { c.fillStyle = `rgba(5,4,7,${Math.min(0.55, (d - 2.5) * 0.13)})`; c.fillRect(x * T, y * T, T, T); }
     }
+    const flick = 0.32 + Math.sin(t * 9) * 0.03 + Math.sin(t * 23) * 0.02;
+    NKArcade.glow(c, prx + T / 2, pry + T / 2, 150, '#f59e0b', flick * 0.45);
+    NKArcade.glow(c, prx + T / 2, pry + T / 2, 60, '#fde68a', flick * 0.35);
     P.draw(c); F.draw(c);
+    c.restore();
 
     // side panel
-    c.fillStyle = '#0d0b12'; c.fillRect(PX, 0, W - PX, H);
-    c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(PX, 0, 1, H);
+    const pg = c.createLinearGradient(PX, 0, W, 0); pg.addColorStop(0, '#120f16'); pg.addColorStop(1, '#0b090e');
+    c.fillStyle = pg; c.fillRect(PX, 0, W - PX, H);
+    c.fillStyle = '#78350f'; c.fillRect(PX, 0, 2, H);
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    c.fillStyle = '#f59e0b'; c.font = '900 20px system-ui'; c.fillText(`Floor ${floor}`, PX + 16, 32);
-    c.fillStyle = 'rgba(255,255,255,.55)'; c.font = '12px system-ui'; c.fillText(`Level ${pl.lvl} delver · turn ${turn}`, PX + 16, 52);
-    const bar = (y, label, v, max, col) => {
-      c.fillStyle = 'rgba(255,255,255,.6)'; c.font = '700 11px system-ui'; c.fillText(`${label}  ${Math.max(0, Math.floor(v))}/${max}`, PX + 16, y);
-      c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(PX + 16, y + 5, 228, 9);
-      c.fillStyle = col; c.fillRect(PX + 16, y + 5, 228 * Math.max(0, v) / max, 9);
+    c.drawImage(sprImg('hero'), PX + 12, 8, 48, 48);
+    c.fillStyle = '#f59e0b'; c.font = '900 20px system-ui'; c.fillText(`Floor ${floor}`, PX + 66, 32);
+    c.fillStyle = 'rgba(255,255,255,.55)'; c.font = '12px system-ui'; c.fillText(`Level ${pl.lvl} delver · turn ${turn}`, PX + 66, 50);
+    const bar = (y, label, v, max, c1, c2) => {
+      c.fillStyle = 'rgba(255,255,255,.65)'; c.font = '700 11px system-ui'; c.fillText(`${label}  ${Math.max(0, Math.floor(v))}/${max}`, PX + 16, y);
+      c.fillStyle = 'rgba(255,255,255,.08)'; NKArcade.roundRect(c, PX + 16, y + 5, 228, 10, 5); c.fill();
+      const gr = c.createLinearGradient(PX + 16, 0, PX + 244, 0); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+      c.fillStyle = gr; NKArcade.roundRect(c, PX + 16, y + 5, Math.max(0.01, 228 * Math.max(0, v) / max), 10, 5); c.fill();
     };
-    bar(80, 'HP', pl.hp, pl.max, pl.hp / pl.max < 0.3 ? '#f43f5e' : '#22c55e');
-    bar(112, 'XP', pl.xp, pl.next, '#a78bfa');
+    bar(80, 'HP', pl.hp, pl.max, pl.hp / pl.max < 0.3 ? '#9f1239' : '#15803d', pl.hp / pl.max < 0.3 ? '#f43f5e' : '#4ade80');
+    bar(112, 'XP', pl.xp, pl.next, '#6d28d9', '#c084fc');
     const rows = [['ATK', pl.atk, '#fb923c'], ['DEF', pl.def, '#38bdf8'], ['Gold', pl.gold, '#fde047'], ['Kills', kills, '#a3e635']];
     rows.forEach(([k, v, col], i) => {
       const x = PX + 16 + (i % 2) * 116, y = 150 + Math.floor(i / 2) * 44;
-      c.fillStyle = 'rgba(255,255,255,.05)'; c.fillRect(x, y, 110, 38);
+      c.fillStyle = 'rgba(255,255,255,.05)'; NKArcade.roundRect(c, x, y, 110, 38, 8); c.fill();
       c.fillStyle = 'rgba(255,255,255,.5)'; c.font = '700 10px system-ui'; c.fillText(k, x + 8, y + 14);
       c.fillStyle = col; c.font = '900 17px system-ui'; c.fillText(String(v), x + 8, y + 32);
     });
-    c.fillStyle = 'rgba(255,255,255,.65)'; c.font = '12px system-ui';
-    c.fillText(`⚔ ${pl.weapon}`, PX + 16, 258);
-    c.fillText(`🛡 ${pl.armor}`, PX + 16, 278);
+    c.drawImage(itemSprite('weapon'), PX + 12, 240, 24, 24); c.drawImage(itemSprite('armor'), PX + 12, 262, 24, 24);
+    c.fillStyle = 'rgba(255,255,255,.75)'; c.font = '12px system-ui';
+    c.fillText(pl.weapon, PX + 40, 256); c.fillText(pl.armor, PX + 40, 278);
     c.fillStyle = 'rgba(255,255,255,.4)'; c.font = '700 10px system-ui'; c.fillText('ITEMS (tap or press key)', PX + 16, 326);
     for (const b of BTNS) {
-      c.fillStyle = 'rgba(255,255,255,.06)'; NKArcade.roundRect(c, b.x, b.y, b.w, b.h, 7); c.fill();
-      c.strokeStyle = b.col; c.globalAlpha = 0.5; c.stroke(); c.globalAlpha = 1;
+      const bg = c.createLinearGradient(0, b.y, 0, b.y + b.h); bg.addColorStop(0, 'rgba(255,255,255,.08)'); bg.addColorStop(1, 'rgba(255,255,255,.02)');
+      c.fillStyle = bg; NKArcade.roundRect(c, b.x, b.y, b.w, b.h, 7); c.fill();
+      c.strokeStyle = b.col; c.globalAlpha = 0.55; c.stroke(); c.globalAlpha = 1;
       c.fillStyle = b.col; c.font = '800 12px system-ui'; c.textAlign = 'center'; c.fillText(b.label(), b.x + b.w / 2, b.y + 19); c.textAlign = 'left';
     }
-    // log
     c.fillStyle = 'rgba(255,255,255,.4)'; c.font = '700 10px system-ui'; c.fillText('LOG', PX + 16, 466);
     log.forEach((l, i) => {
       c.globalAlpha = 1 - i * 0.14; c.fillStyle = l.col; c.font = '11.5px system-ui';
@@ -463,12 +605,12 @@
       c.fillText(msg + (msg !== l.msg ? '…' : ''), PX + 16, 484 + i * 18);
     });
     c.globalAlpha = 1;
-    // bottom legend under map
-    c.fillStyle = '#0d0b12'; c.fillRect(0, MH * T, PX, H - MH * T);
-    c.fillStyle = 'rgba(255,255,255,.45)'; c.font = '12px system-ui';
-    c.fillText('@ you   ▼ stairs   ✦ shrine   $ gold   ! potion   ? scroll   / weapon   ] armor   ^ trap', 14, MH * T + 30);
-    c.fillText('Walk into monsters to fight. Lowercase = weak, UPPERCASE = dangerous. z = asleep.', 14, MH * T + 56);
-    c.fillStyle = '#f59e0b'; c.fillText('Tap a direction / swipe on mobile', 14, MH * T + 78);
+    // legend
+    c.fillStyle = '#0b090e'; c.fillRect(0, MH * T, PX, H - MH * T);
+    c.fillStyle = '#78350f'; c.fillRect(0, MH * T, PX, 2);
+    const leg = [['gold', 'Gold'], ['potion', 'Potion'], ['blast', 'Scroll'], ['weapon', 'Weapon'], ['armor', 'Armor'], ['trap', 'Trap']];
+    leg.forEach(([k, n], i) => { c.drawImage(itemSprite(k), 10 + i * 112, MH * T + 10, 26, 26); c.fillStyle = 'rgba(255,255,255,.6)'; c.font = '12px system-ui'; c.fillText(n, 38 + i * 112, MH * T + 28); });
+    c.fillStyle = 'rgba(255,255,255,.45)'; c.fillText('Walk into monsters to fight · ✦ shrine = blessing · glowing stairs = next floor · arrows / WASD / tap', 12, MH * T + 66);
   }
 
   A.run(update, render);

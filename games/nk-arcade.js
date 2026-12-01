@@ -126,6 +126,85 @@
     ach: () => { tone(784, 0.1, 'triangle', 0.08); tone(1175, 0.22, 'triangle', 0.08, null, 0.09); },
   };
 
+  // ─── Art helpers (cached sprites — far cheaper than ctx.shadowBlur) ─────
+  const glowCache = new Map();
+  function glowSprite(color, size) {
+    size = size || 64;
+    const key = color + '|' + size;
+    let c = glowCache.get(key);
+    if (c) return c;
+    c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    gr.addColorStop(0, color);
+    gr.addColorStop(0.25, color);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalAlpha = 1;
+    g.fillStyle = gr;
+    g.fillRect(0, 0, size, size);
+    glowCache.set(key, c);
+    return c;
+  }
+  /** Soft additive light at (x,y) with radius r. */
+  function glow(ctx, x, y, r, color, alpha) {
+    const prevA = ctx.globalAlpha, prevC = ctx.globalCompositeOperation;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = (alpha == null ? 0.6 : alpha) * prevA;
+    ctx.drawImage(glowSprite(color, 128), x - r, y - r, r * 2, r * 2);
+    ctx.globalAlpha = prevA; ctx.globalCompositeOperation = prevC;
+  }
+  const spriteCache = new Map();
+  /** Generic offscreen sprite cache: draw(ctx, w, h) once, reuse forever. */
+  function sprite(key, w, h, draw, res) {
+    res = res || 2;
+    let c = spriteCache.get(key);
+    if (c) return c;
+    c = document.createElement('canvas');
+    c.width = Math.ceil(w * res); c.height = Math.ceil(h * res);
+    const g = c.getContext('2d');
+    g.scale(res, res);
+    draw(g, w, h);
+    c.w = w; c.h = h;
+    spriteCache.set(key, c);
+    return c;
+  }
+  /** Pixel-art sprite from rows of characters + palette {char: color}. */
+  function pixelSprite(key, rows, pal, px) {
+    px = px || 2;
+    return sprite('px:' + key + px, rows[0].length * px, rows.length * px, (g) => {
+      rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) { const col = pal[r[x]]; if (col) { g.fillStyle = col; g.fillRect(x * px, y * px, px, px); } } });
+    }, 1);
+  }
+  /** Seeded value noise texture (for stone, grass, metal). */
+  function noiseTexture(key, w, h, base, vary, seed, scaleN) {
+    return sprite('nz:' + key, w, h, (g) => {
+      const r = rng(seed || 7);
+      g.fillStyle = base; g.fillRect(0, 0, w, h);
+      const n = Math.floor(w * h / (scaleN || 6));
+      for (let i = 0; i < n; i++) {
+        const v = (r() - 0.5) * vary;
+        g.fillStyle = v > 0 ? `rgba(255,255,255,${v})` : `rgba(0,0,0,${-v})`;
+        const s = 1 + r() * 2.5;
+        g.fillRect(r() * w, r() * h, s, s);
+      }
+    }, 1);
+  }
+  function vignette(ctx, W, H, strength) {
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, `rgba(0,0,0,${strength == null ? 0.55 : strength})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  function shade(hex, amt) {
+    let c = hex.replace('#', '');
+    if (c.length === 3) c = c.split('').map((x) => x + x).join('');
+    const n = parseInt(c, 16);
+    let r = (n >> 16) & 255, gg = (n >> 8) & 255, b = n & 255;
+    const f = (v) => Math.max(0, Math.min(255, Math.round(amt < 0 ? v * (1 + amt) : v + (255 - v) * amt)));
+    return `rgb(${f(r)},${f(gg)},${f(b)})`;
+  }
+
   // ─── Particles / floaters / shake helpers ────────────────────────────────
   class Particles {
     constructor(max) { this.list = []; this.max = max || 600; }
@@ -158,14 +237,19 @@
       }
     }
     draw(ctx) {
+      const prev = ctx.globalCompositeOperation;
+      ctx.globalCompositeOperation = 'lighter';
       for (const p of this.list) {
         const a = Math.max(0, p.life / p.max);
+        const s = p.size * (0.4 + a * 0.6);
+        ctx.globalAlpha = a * 0.55;
+        ctx.drawImage(glowSprite(p.color), p.x - s * 2, p.y - s * 2, s * 4, s * 4);
         ctx.globalAlpha = a;
         ctx.fillStyle = p.color;
-        const s = p.size * (0.4 + a * 0.6);
         ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
       }
       ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = prev;
     }
     clear() { this.list.length = 0; }
   }
@@ -317,7 +401,7 @@
 
     const $ = (s) => root.querySelector(s);
     const canvas = $('#nk-canvas');
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true }) || canvas.getContext('2d');
     const stage = $('#nk-stage');
     A.canvas = canvas; A.ctx = ctx; A.stage = stage; A.touchLayer = $('#nk-touch');
     A.menuExtra = $('#nk-menu-extra'); A.pauseExtra = $('#nk-pause-extra');
@@ -345,8 +429,12 @@
 
     // ── HUD ──
     const hudEl = $('#nk-hud');
-    let hudLast = '';
-    A.hud = function (html) { if (html !== hudLast) { hudEl.innerHTML = html; hudLast = html; } };
+    let hudLast = '', hudT = 0;
+    A.hud = function (html, force) {
+      const now = performance.now();
+      if (html === hudLast || (!force && now - hudT < 90)) return;
+      hudEl.innerHTML = html; hudLast = html; hudT = now;
+    };
 
     // ── Toasts ──
     A.toast = function (msg, cls) {
@@ -625,22 +713,52 @@
     A.consume = function (k) { const v = !!A.pressed[k]; A.pressed[k] = false; return v; };
     A.down = function (...ks) { return ks.some((k) => A.keys[k]); };
 
-    // Swipe helper
-    A.onSwipe = null; A.onTap = null;
+    // Touch / mouse gestures — fire immediately (no waiting for finger lift)
+    A.onSwipe = null; A.onTap = null; A.tapOnDown = !!cfg.tapOnDown;
     let sw = null;
-    canvas.addEventListener('pointerdown', (e) => { sw = { x: e.clientX, y: e.clientY, t: performance.now() }; });
-    canvas.addEventListener('pointerup', (e) => {
-      if (!sw || A.state !== 'playing') { sw = null; return; }
+    canvas.addEventListener('pointerdown', (e) => {
+      sw = { x: e.clientX, y: e.clientY, done: false };
+      if (A.state === 'playing' && A.tapOnDown && A.onTap) {
+        const p = A.toLogical(e.clientX, e.clientY);
+        A.onTap(p.x, p.y, e);
+        sw.done = !A.onSwipe;
+      }
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!sw || sw.done || A.state !== 'playing' || !A.onSwipe) return;
       const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
-      const dist = Math.hypot(dx, dy);
-      if (dist > 24 && A.onSwipe) {
+      if (Math.hypot(dx, dy) > 22) {
+        sw.done = true;
         A.onSwipe(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
-      } else if (dist <= 24 && A.onTap) {
+      }
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      if (!sw || sw.done || A.state !== 'playing') { sw = null; return; }
+      if (!A.tapOnDown && A.onTap) {
         const p = A.toLogical(e.clientX, e.clientY);
         A.onTap(p.x, p.y, e);
       }
       sw = null;
     });
+    canvas.addEventListener('pointercancel', () => { sw = null; });
+
+    // ── Cached layers (prerendered backgrounds at screen resolution) ──
+    const layers = {};
+    A.layer = function (key, draw, w, h) {
+      w = w || W; h = h || H;
+      const k = Math.max(1, scale * dpr);
+      let L = layers[key];
+      if (!L || L.k !== k) {
+        const c = document.createElement('canvas');
+        c.width = Math.ceil(w * k); c.height = Math.ceil(h * k);
+        const g = c.getContext('2d');
+        g.scale(k, k);
+        draw(g, w, h);
+        L = layers[key] = { c, k };
+      }
+      return L.c;
+    };
+    A.dropLayer = function (key) { delete layers[key]; };
 
     // ── Buttons ──
     function toggleMute() {
@@ -735,14 +853,19 @@
     ctx.font = `900 ${size}px system-ui,Segoe UI,sans-serif`;
     ctx.textAlign = align || 'center';
     ctx.textBaseline = 'middle';
-    ctx.shadowColor = color; ctx.shadowBlur = size * 0.6;
+    const w = ctx.measureText(text).width;
+    const prevA = ctx.globalAlpha, prevC = ctx.globalCompositeOperation;
+    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = prevA * 0.35;
+    const ox = align === 'left' ? w / 2 : align === 'right' ? -w / 2 : 0;
+    ctx.drawImage(glowSprite(color, 128), x + ox - w * 0.7, y - size * 1.2, w * 1.4, size * 2.4);
+    ctx.globalCompositeOperation = prevC; ctx.globalAlpha = prevA;
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fillText(text, x + 2, y + 3);
     ctx.fillStyle = color;
     ctx.fillText(text, x, y);
-    ctx.shadowBlur = 0;
   }
 
   global.NKArcade = {
-    create, Particles, Floaters, rng, roundRect, glowText,
+    create, Particles, Floaters, rng, roundRect, glowText, glow, glowSprite, sprite, pixelSprite, noiseTexture, vignette, shade,
     getProfile, levelFromXp, xpForLevel, dailyFeatured, CATALOG,
     clamp: (v, a, b) => (v < a ? a : v > b ? b : v),
     lerp: (a, b, t) => a + (b - a) * t,

@@ -1,0 +1,31 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "strike": {
+      "$room": {
+        ".read": true,
+        ".write": true,
+        "meta": {
+          ".validate": "newData.hasChildren(['mode', 'state'])"
+        },
+        "players": {
+          "$pid": {
+            ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 24"
+          }
+        },
+        "state": {
+          "$pid": {
+            ".validate": "newData.hasChildren(['x', 'y', 'z'])"
+          }
+        },
+        "events": {
+          ".indexOn": ["t"],
+          "$eid": {
+            ".validate": "newData.hasChildren(['type', 't'])"
+          }
+        }
+      }
+    }
+  }
+}

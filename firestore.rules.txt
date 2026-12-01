@@ -95,12 +95,12 @@ service cloud.firestore {
       allow read: if board in [
         'neon_serpent_leaderboard', 'stack_storm_leaderboard', 'shatter_break_leaderboard',
         'astro_rampage_leaderboard', 'pulse_runner_leaderboard', 'fusion_2048_leaderboard',
-        'last_bastion_leaderboard', 'crypt_delver_leaderboard'
+        'last_bastion_leaderboard', 'crypt_delver_leaderboard', 'strike_leaderboard'
       ];
       allow create: if board in [
           'neon_serpent_leaderboard', 'stack_storm_leaderboard', 'shatter_break_leaderboard',
           'astro_rampage_leaderboard', 'pulse_runner_leaderboard', 'fusion_2048_leaderboard',
-          'last_bastion_leaderboard', 'crypt_delver_leaderboard'
+          'last_bastion_leaderboard', 'crypt_delver_leaderboard', 'strike_leaderboard'
         ]
         && request.resource.data.keys().hasOnly(['name', 'score', 'seconds', 'text', 'createdAt'])
         && request.resource.data.name is string

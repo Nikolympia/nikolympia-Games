@@ -250,7 +250,7 @@
     if (want !== dasDir) { dasDir = want; das = 0; }
     if (dasDir) {
       das += dt;
-      if (das > 0.15) { arrT += dt; while (arrT > 0.035) { arrT -= 0.035; move(dasDir); } }
+      if (das > 0.12) { arrT += dt; while (arrT > 0.028) { arrT -= 0.028; move(dasDir); } }
     }
     // gravity
     const soft = A.down('ArrowDown', 's');
@@ -275,14 +275,25 @@
     A.hud(`<span class="nk-h"><span>Score</span><b>${Math.round(score).toLocaleString()}</b></span><span class="nk-h"><span>Lines</span><b>${lines}</b></span><span class="nk-h"><span>Lv</span><b>${level}</b></span>${A.mode === 'blitz' ? `<span class="nk-h"><span>Time</span><b>${timeLeft.toFixed(1)}</b></span>` : ''}`);
   }
 
+  function blockSprite(type) {
+    return NKArcade.sprite('blk' + type, 32, 32, (g) => {
+      const col = COLORS[type];
+      const gr = g.createLinearGradient(0, 0, 32, 32);
+      gr.addColorStop(0, NKArcade.shade(col, 0.35)); gr.addColorStop(0.5, col); gr.addColorStop(1, NKArcade.shade(col, -0.35));
+      g.fillStyle = gr; NKArcade.roundRect(g, 1, 1, 30, 30, 4); g.fill();
+      // bevel
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(2, 2); g.lineTo(30, 2); g.lineTo(26, 6); g.lineTo(6, 6); g.lineTo(6, 26); g.lineTo(2, 30); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.moveTo(30, 30); g.lineTo(2, 30); g.lineTo(6, 26); g.lineTo(26, 26); g.lineTo(26, 6); g.lineTo(30, 2); g.closePath(); g.fill();
+      // gloss
+      const gl = g.createLinearGradient(0, 6, 0, 18); gl.addColorStop(0, 'rgba(255,255,255,.35)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gl; g.fillRect(6, 6, 20, 10);
+      g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 1; NKArcade.roundRect(g, 0.5, 0.5, 31, 31, 4); g.stroke();
+    });
+  }
   function drawCell(c, x, y, type, alpha, size) {
     size = size || CS;
-    const col = COLORS[type];
     c.globalAlpha = alpha == null ? 1 : alpha;
-    c.fillStyle = col;
-    c.fillRect(x + 1, y + 1, size - 2, size - 2);
-    c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(x + 1, y + 1, size - 2, 4);
-    c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(x + 1, y + size - 5, size - 2, 4);
+    c.drawImage(blockSprite(type), x, y, size, size);
     c.globalAlpha = 1;
   }
   function drawMini(c, type, cx, cy, s) {
@@ -291,57 +302,85 @@
     const w = (Math.max(...xs) - Math.min(...xs) + 1) * s, h = (Math.max(...ys) - Math.min(...ys) + 1) * s;
     cells.forEach(([x, y]) => drawCell(c, cx - w / 2 + (x - Math.min(...xs)) * s, cy - h / 2 + (y - Math.min(...ys)) * s, type, 1, s));
   }
+  function background(g, w, h) {
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, '#071229'); gr.addColorStop(0.55, '#0b1a3a'); gr.addColorStop(1, '#03060f');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    const r = NKArcade.rng(9);
+    for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${0.15 + r() * 0.6})`; const s = r() * 1.6 + 0.3; g.fillRect(r() * w, r() * h * 0.7, s, s); }
+    // aurora ribbons
+    for (let k = 0; k < 3; k++) {
+      const col = ['rgba(56,189,248,', 'rgba(74,222,128,', 'rgba(192,132,252,'][k];
+      for (let i = 0; i < 60; i++) {
+        const x = i / 59 * w, y = 120 + k * 60 + Math.sin(i * 0.25 + k * 2) * 40;
+        const lg = g.createLinearGradient(x, y - 80, x, y + 20);
+        lg.addColorStop(0, col + '0)'); lg.addColorStop(0.8, col + '.07)'); lg.addColorStop(1, col + '0)');
+        g.fillStyle = lg; g.fillRect(x, y - 80, w / 59 + 1, 100);
+      }
+    }
+    // mountains
+    g.fillStyle = '#050b18'; g.beginPath(); g.moveTo(0, h);
+    for (let x = 0; x <= w; x += 20) g.lineTo(x, h - 120 - Math.abs(Math.sin(x * 0.013) * 90) - r() * 20);
+    g.lineTo(w, h); g.fill();
+    // panels
+    const panel = (x, y, pw, ph) => {
+      g.fillStyle = 'rgba(8,14,28,.82)'; NKArcade.roundRect(g, x, y, pw, ph, 12); g.fill();
+      g.strokeStyle = 'rgba(56,189,248,.35)'; g.lineWidth = 1.5; g.stroke();
+    };
+    panel(12, 30, 126, 120); panel(BX + BW * CS + 12, 30, 126, 410); panel(12, 160, 126, 340);
+    // board glass
+    g.fillStyle = 'rgba(2,6,14,.88)'; g.fillRect(BX, BY, BW * CS, BH * CS);
+    g.strokeStyle = 'rgba(56,189,248,.07)'; g.lineWidth = 1; g.beginPath();
+    for (let x = 1; x < BW; x++) { g.moveTo(BX + x * CS + 0.5, BY); g.lineTo(BX + x * CS + 0.5, BY + BH * CS); }
+    for (let y = 1; y < BH; y++) { g.moveTo(BX, BY + y * CS + 0.5); g.lineTo(BX + BW * CS, BY + y * CS + 0.5); }
+    g.stroke();
+    const edge = g.createLinearGradient(BX, 0, BX + BW * CS, 0);
+    edge.addColorStop(0, '#38bdf8'); edge.addColorStop(0.5, '#a78bfa'); edge.addColorStop(1, '#38bdf8');
+    g.strokeStyle = edge; g.lineWidth = 3; g.strokeRect(BX - 2, BY - 2, BW * CS + 4, BH * CS + 4);
+    g.font = '800 12px system-ui'; g.fillStyle = 'rgba(186,230,253,.75)'; g.textAlign = 'center';
+    g.fillText('HOLD', 75, 50); g.fillText('NEXT', BX + BW * CS + 75, 50);
+  }
 
   function render(c) {
-    c.fillStyle = '#05080d'; c.fillRect(0, 0, A.W, A.H);
-    // board bg
-    c.fillStyle = '#0a1018'; c.fillRect(BX, BY, BW * CS, BH * CS);
-    c.strokeStyle = 'rgba(56,189,248,.06)';
-    c.beginPath();
-    for (let x = 0; x <= BW; x++) { c.moveTo(BX + x * CS + 0.5, BY); c.lineTo(BX + x * CS + 0.5, BY + BH * CS); }
-    for (let y = 0; y <= BH; y++) { c.moveTo(BX, BY + y * CS + 0.5); c.lineTo(BX + BW * CS, BY + y * CS + 0.5); }
-    c.stroke();
-    c.strokeStyle = 'rgba(56,189,248,.5)'; c.lineWidth = 2; c.strokeRect(BX - 1, BY - 1, BW * CS + 2, BH * CS + 2); c.lineWidth = 1;
-    // panels
-    c.font = '800 13px system-ui'; c.fillStyle = 'rgba(255,255,255,.55)'; c.textAlign = 'center';
-    c.fillText('HOLD', 75, 44);
-    c.fillText('NEXT', BX + BW * CS + 75, 44);
-    c.fillStyle = 'rgba(255,255,255,.04)';
-    c.fillRect(15, 54, 120, 90);
-    c.fillRect(BX + BW * CS + 15, 54, 120, 380);
-
+    c.drawImage(A.layer('bg', background), 0, 0, A.W, A.H);
     if (!board) {
-      ['T', 'I', 'L', 'S', 'O', 'Z', 'J'].forEach((t, i) => drawMini(c, t, BX + 160, BY + 60 + i * 80 + Math.sin(performance.now() / 500 + i) * 10, 26));
+      ['T', 'I', 'L', 'S', 'O', 'Z', 'J'].forEach((t, i) => drawMini(c, t, BX + 150, BY + 60 + i * 80 + Math.sin(performance.now() / 500 + i) * 10, 26));
       return;
     }
     for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) if (board[y][x]) drawCell(c, BX + x * CS, BY + y * CS, board[y][x]);
-    for (const a of clearAnim) { c.fillStyle = `rgba(255,255,255,${a.t * 3})`; c.fillRect(BX, BY + a.y * CS, BW * CS, CS); }
+    for (const a of clearAnim) {
+      c.fillStyle = `rgba(255,255,255,${a.t * 3})`; c.fillRect(BX, BY + a.y * CS, BW * CS, CS);
+      NKArcade.glow(c, BX + BW * CS / 2, BY + a.y * CS + CS / 2, 180, '#7dd3fc', a.t * 2);
+    }
     if (alive && cur) {
-      // ghost
       const g = { ...cur };
       while (fits({ ...g, y: g.y + 1 })) g.y++;
-      for (const [x, y] of cellsOf(g)) if (y >= 0) { c.strokeStyle = COLORS[cur.type]; c.globalAlpha = 0.45; c.strokeRect(BX + x * CS + 2.5, BY + y * CS + 2.5, CS - 5, CS - 5); c.globalAlpha = 1; }
-      for (const [x, y] of cellsOf(cur)) if (y >= 0) drawCell(c, BX + x * CS, BY + y * CS, cur.type, lockT > 0 ? 0.75 + Math.sin(A.time * 30) * 0.25 : 1);
+      c.fillStyle = COLORS[cur.type];
+      for (const [x, y] of cellsOf(g)) if (y >= 0) {
+        c.globalAlpha = 0.16; c.fillRect(BX + x * CS + 2, BY + y * CS + 2, CS - 4, CS - 4);
+        c.globalAlpha = 0.6; c.strokeStyle = COLORS[cur.type]; c.lineWidth = 2; c.strokeRect(BX + x * CS + 3, BY + y * CS + 3, CS - 6, CS - 6);
+      }
+      c.globalAlpha = 1; c.lineWidth = 1;
+      const cells = cellsOf(cur);
+      for (const [x, y] of cells) if (y >= 0) NKArcade.glow(c, BX + x * CS + CS / 2, BY + y * CS + CS / 2, 30, COLORS[cur.type], 0.18);
+      for (const [x, y] of cells) if (y >= 0) drawCell(c, BX + x * CS, BY + y * CS, cur.type, lockT > 0 ? 0.8 + Math.sin(A.time * 30) * 0.2 : 1);
     }
-    if (hold) { c.globalAlpha = holdUsed ? 0.35 : 1; drawMini(c, hold, 75, 99, 22); c.globalAlpha = 1; }
+    if (hold) { c.globalAlpha = holdUsed ? 0.35 : 1; drawMini(c, hold, 75, 100, 22); c.globalAlpha = 1; }
     for (let i = 0; i < 5; i++) {
       while (bag.length < 7) refillBag();
-      drawMini(c, bag[i], BX + BW * CS + 75, 95 + i * 72, i === 0 ? 24 : 18);
+      drawMini(c, bag[i], BX + BW * CS + 75, 100 + i * 72, i === 0 ? 24 : 18);
     }
-    // stats panel left
-    c.textAlign = 'left'; c.font = '700 12px system-ui';
+    c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     const st = [['SCORE', Math.round(score).toLocaleString()], ['LINES', lines], ['LEVEL', level], ['COMBO', Math.max(0, combo)], ['B2B', b2b ? 'ON' : '—']];
     st.forEach(([k, v], i) => {
-      c.fillStyle = 'rgba(255,255,255,.45)'; c.fillText(k, 18, 186 + i * 50);
-      c.fillStyle = '#fbbf24'; c.font = '900 20px system-ui'; c.fillText(String(v), 18, 208 + i * 50); c.font = '700 12px system-ui';
+      c.fillStyle = 'rgba(186,230,253,.6)'; c.font = '700 11px system-ui'; c.fillText(k, 24, 186 + i * 52);
+      c.fillStyle = '#fde68a'; c.font = '900 21px system-ui'; c.fillText(String(v), 24, 209 + i * 52);
     });
-    if (A.mode === 'blitz') {
-      c.fillStyle = timeLeft < 10 ? '#f87171' : '#38bdf8'; c.font = '900 28px system-ui'; c.fillText(timeLeft.toFixed(1), 18, 470);
-    }
+    if (A.mode === 'blitz') { c.fillStyle = timeLeft < 10 ? '#f87171' : '#38bdf8'; c.font = '900 30px system-ui'; c.fillText(timeLeft.toFixed(1), 24, 480); }
     if (A.mode === 'storm') {
-      c.fillStyle = 'rgba(255,255,255,.45)'; c.fillText('STORM', 18, 450);
+      c.fillStyle = 'rgba(186,230,253,.6)'; c.font = '700 11px system-ui'; c.fillText('STORM', 24, 456);
       const iv = Math.max(3, 9 - level * 0.5);
-      c.fillStyle = '#334155'; c.fillRect(18, 458, 110, 8); c.fillStyle = '#f87171'; c.fillRect(18, 458, 110 * (garbageT / iv), 8);
+      c.fillStyle = '#1e293b'; c.fillRect(24, 464, 100, 8); c.fillStyle = '#f87171'; c.fillRect(24, 464, 100 * (garbageT / iv), 8);
     }
     P.draw(c); F.draw(c);
   }

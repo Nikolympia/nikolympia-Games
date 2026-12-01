@@ -51,6 +51,13 @@ const GAMES_DB = {
     bullets: ['Shift = slow + hitbox ring', 'Local best time saved', 'Readable neon bullets on dark field'],
     live: true,
   },
+  'nikolympia-strike': {
+    id: 'nikolympia-strike', name: 'Nikolympia Strike', url: 'games/strike/', img: 'games/strike/cover.svg',
+    tags: ['Shooter', '3D', 'Multiplayer'], cat: 'action',
+    desc: '3D first-person shooter in your browser: Arsenal gun-game (12 weapons, golden-knife finish) and Deathmatch on a textured desert town map. Create a room and play with friends using a code, or practice vs bots.',
+    pitch: '3D multiplayer shooter — play with friends via room code.',
+    sessionHint: '~10 min matches · online with friends', vibe: 'intense', live: true, isNew: true,
+  },
   'neon-serpent': {
     id: 'neon-serpent', name: 'Neon Serpent', url: 'games/neon-serpent/', img: 'games/neon-serpent/cover.svg',
     tags: ['Arcade', 'Classic', 'Action'], cat: 'arcade',
@@ -127,7 +134,7 @@ function nkDailyFeatured() {
 function heroOrder() {
   const f = nkDailyFeatured();
   const fresh = ['neon-serpent', 'stack-storm', 'astro-rampage', 'last-bastion', 'shatter-break', 'pulse-runner', 'crypt-delver', 'fusion-2048'];
-  return [f, ...fresh.filter((x) => x !== f)].slice(0, 6);
+  return ['nikolympia-strike', f, ...fresh.filter((x) => x !== f)].slice(0, 6);
 }
 
 /** Latest #1 per game for hub cards + hero teaser (updated after each LB fetch). */
@@ -177,6 +184,10 @@ const HOME_LB_BOARDS = [
       const cs = Number(s) || 0;
       return (cs / 100).toFixed(2) + 's';
     },
+  },
+  {
+    col: 'strike_leaderboard', title: 'Nikolympia Strike', href: 'games/strike/', gid: 'nikolympia-strike',
+    unit: (s) => formatLbScore(s) + ' pts',
   },
   {
     col: 'neon_serpent_leaderboard', title: 'Neon Serpent', href: 'games/neon-serpent/', gid: 'neon-serpent',

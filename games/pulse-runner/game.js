@@ -35,7 +35,7 @@
     accent: '#22d3ee', accent2: '#f472b6',
     unit: (s) => Number(s).toLocaleString() + ' pts',
     xpFromScore: (s) => s / 120,
-    controls: 'Space / ↑ / W / tap = jump (twice for double jump) · ↓ / S / swipe down = slide · P pause',
+    controls: 'Space / ↑ / W = jump (twice = double jump) · ↓ / S = slide · Touch: right side jump, left side slide',
     howTo: [
       'You run automatically. <b>Jump</b> over spikes and pits, <b>double jump</b> in mid-air, <b>slide</b> under barriers.',
       'Land on top of a <b>drone</b> to stomp it for bonus points (and a free bounce).',
@@ -107,8 +107,9 @@
     if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'jump') jump();
     if (k === 'ArrowDown' || k === 's' || k === 'slide') slide();
   };
-  A.onTap = () => jump();
-  A.onSwipe = (d) => { if (d === 'down') slide(); else jump(); };
+  A.tapOnDown = true;
+  A.onTap = (x) => { if (x < W * 0.35) slide(); else jump(); };
+  A.onSwipe = (d) => { if (d === 'down') slide(); };
   A.touchButtons([{ side: 'left', buttons: [{ key: 'slide', label: '▼', cls: 'wide' }] }, { side: 'right', buttons: [{ key: 'jump', label: '▲', cls: 'wide' }] }]);
 
   function skinCol(t) {
@@ -245,101 +246,185 @@
   }
 
   // ─── Render ───
+  function skyline(B, layer) {
+    return NKArcade.sprite('sky' + B.name + layer, W * 2, H, (g, w, h) => {
+      const r = NKArcade.rng(11 + layer * 31 + B.name.length);
+      const base = layer === 0 ? 320 : layer === 1 ? 355 : 385;
+      let x = 0;
+      while (x < w) {
+        const bw = 50 + r() * (layer === 2 ? 70 : 110), bh = (layer === 0 ? 120 : layer === 1 ? 90 : 60) + r() * (layer === 0 ? 170 : 120);
+        const dark = ['#0b0f24', '#080b1a', '#05070f'][layer];
+        const gr = g.createLinearGradient(0, base - bh, 0, base);
+        gr.addColorStop(0, NKArcade.shade(dark, 0.12 + layer * 0.02)); gr.addColorStop(1, dark);
+        g.fillStyle = gr; g.fillRect(x, base - bh, bw, bh + 200);
+        if (r() < 0.3) { g.fillRect(x + bw / 2 - 2, base - bh - 30, 4, 30); g.fillStyle = B.accent; g.fillRect(x + bw / 2 - 2, base - bh - 32, 4, 4); }
+        // windows
+        g.fillStyle = 'rgba(0,0,0,0)';
+        for (let wy = base - bh + 10; wy < base - 8; wy += 12 + layer * 2) for (let wx = x + 6; wx < x + bw - 8; wx += 10 + layer * 2) {
+          if (r() < 0.38) { g.fillStyle = r() < 0.6 ? `rgba(253,230,138,${0.25 + (2 - layer) * 0.18})` : B.line + (layer ? '55' : '99'); g.fillRect(wx, wy, 4 + layer, 5 + layer); }
+        }
+        g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(x, base - bh, 2, bh);
+        x += bw + (layer === 2 ? 20 : 4) + r() * 30;
+      }
+    }, 1);
+  }
+  function skyBg(B) {
+    return NKArcade.sprite('bg' + B.name, W, H, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, B.sky[0]); gr.addColorStop(0.75, B.sky[1]); gr.addColorStop(1, B.accent);
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      const r = NKArcade.rng(3);
+      for (let i = 0; i < 120; i++) { g.fillStyle = `rgba(255,255,255,${r() * 0.6})`; g.fillRect(r() * w, r() * h * 0.5, 1.3, 1.3); }
+      const sx = w * 0.72, sy = 200;
+      const sg = g.createLinearGradient(0, sy - 110, 0, sy + 110); sg.addColorStop(0, '#fde68a'); sg.addColorStop(1, B.accent);
+      g.fillStyle = sg; g.beginPath(); g.arc(sx, sy, 110, 0, 7); g.fill();
+      g.fillStyle = B.sky[1]; for (let i = 0; i < 7; i++) g.fillRect(sx - 120, sy + 10 + i * 14, 240, 3 + i * 1.3);
+      const hz = g.createRadialGradient(sx, sy, 60, sx, sy, 320); hz.addColorStop(0, 'rgba(255,255,255,.15)'); hz.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = hz; g.fillRect(0, 0, w, h);
+    }, 1);
+  }
+  function groundTex(B) {
+    return NKArcade.sprite('gr' + B.name, 120, H - GROUND, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, NKArcade.shade(B.ground, 0.15)); gr.addColorStop(1, NKArcade.shade(B.ground, -0.6));
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 14, w, 2); g.fillRect(58, 16, 2, h);
+      g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(0, 16, w, 1); g.fillRect(0, 0, w, 3);
+      g.fillStyle = B.line; g.globalAlpha = 0.5; g.fillRect(10, 30, 26, 3); g.fillRect(70, 52, 30, 3); g.globalAlpha = 1;
+    }, 2);
+  }
+  function drawRunner(c, x, y, sliding, t) {
+    const col = skinCol(t), dark = skin.body === 'rainbow' ? '#312e81' : NKArcade.shade(skin.body, -0.45);
+    const run = pl.onGround && !sliding ? t * 18 : 0;
+    c.save(); c.translate(x, y);
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(0, (pl.onGround ? 0 : GROUND - pl.y) + 2, 18, 4, 0, 0, 7); c.fill();
+    if (sliding) {
+      c.rotate(-0.15);
+      c.fillStyle = dark; NKArcade.roundRect(c, -22, -16, 40, 12, 6); c.fill();
+      c.fillStyle = col; NKArcade.roundRect(c, -18, -22, 30, 14, 7); c.fill();
+      c.fillStyle = col; c.beginPath(); c.arc(18, -16, 9, 0, 7); c.fill();
+      c.fillStyle = '#0b1020'; c.fillRect(18, -20, 9, 5);
+      c.restore(); return;
+    }
+    if (!pl.onGround && pl.jumps === 2 && effects.jet <= 0) { c.translate(0, -24); c.rotate(pl.rot); c.translate(0, 24); }
+    const leg = (ph, back) => {
+      const a = Math.sin(run + ph) * 0.9, a2 = Math.max(0, -Math.sin(run + ph)) * 1.1;
+      c.strokeStyle = back ? dark : col; c.lineWidth = 6; c.lineCap = 'round';
+      const kx = Math.sin(a) * 11, ky = -14 + Math.cos(a) * 11;
+      c.beginPath(); c.moveTo(0, -24); c.lineTo(kx, ky); c.lineTo(kx + Math.sin(a - a2) * 11, ky + Math.cos(a - a2) * 11); c.stroke();
+    };
+    const arm = (ph, back) => {
+      const a = Math.sin(run + ph) * 1.1;
+      c.strokeStyle = back ? dark : col; c.lineWidth = 5; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(0, -38); c.lineTo(Math.sin(a) * 10, -28 + Math.cos(a) * 2); c.lineTo(Math.sin(a) * 10 + 7, -24 - Math.abs(Math.sin(a)) * 6); c.stroke();
+    };
+    if (!pl.onGround) { leg(1.2, true); arm(-1, true); } else { leg(Math.PI, true); arm(0, true); }
+    const bg = c.createLinearGradient(-8, -46, 8, -22); bg.addColorStop(0, '#fff'); bg.addColorStop(0.3, col); bg.addColorStop(1, dark);
+    c.fillStyle = bg; NKArcade.roundRect(c, -8, -46, 16, 26, 7); c.fill();
+    if (!pl.onGround) { leg(-0.6, false); arm(2, false); } else { leg(0, false); arm(Math.PI, false); }
+    const hg = c.createRadialGradient(-2, -56, 1, 0, -52, 10); hg.addColorStop(0, '#fff'); hg.addColorStop(0.4, col); hg.addColorStop(1, dark);
+    c.fillStyle = hg; c.beginPath(); c.arc(1, -53, 9, 0, 7); c.fill();
+    c.fillStyle = '#0b1020'; NKArcade.roundRect(c, 1, -57, 10, 6, 3); c.fill();
+    c.fillStyle = 'rgba(125,211,252,.9)'; c.fillRect(4, -56, 6, 2);
+    c.restore();
+  }
+
   function render(c) {
     const B = BIOMES[(biome || 0) % BIOMES.length];
-    const g = c.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, B.sky[0]); g.addColorStop(1, B.sky[1]);
-    c.fillStyle = g; c.fillRect(0, 0, W, H);
-    const off = bgOff || performance.now() * 0.2;
-    // sun
-    c.fillStyle = B.accent; c.globalAlpha = 0.25; c.beginPath(); c.arc(W * 0.75, 170, 90, 0, 7); c.fill(); c.globalAlpha = 1;
-    // parallax skyline
-    for (let layer = 0; layer < 2; layer++) {
-      const sp = layer ? 0.35 : 0.15, base = layer ? 330 : 300;
-      c.fillStyle = layer ? 'rgba(0,0,0,.45)' : 'rgba(0,0,0,.3)';
-      for (let i = -1; i < 14; i++) {
-        const bw = 90, x = i * bw - ((off * sp) % bw);
-        const hgt = 60 + ((i + Math.floor(off * sp / bw)) * 7919 % 7) * 22 + layer * 10;
-        c.fillRect(x, base - hgt, bw - 8, hgt + 100);
-      }
-    }
-    // ground
-    c.fillStyle = B.ground; c.fillRect(0, GROUND, W, H - GROUND);
-    c.strokeStyle = B.line; c.lineWidth = 2; c.shadowColor = B.line; c.shadowBlur = 10;
-    c.beginPath(); c.moveTo(0, GROUND); c.lineTo(W, GROUND); c.stroke(); c.shadowBlur = 0; c.lineWidth = 1;
-    c.strokeStyle = 'rgba(255,255,255,.08)';
-    for (let i = 0; i < 20; i++) { const x = i * 60 - (off % 60); c.beginPath(); c.moveTo(x, GROUND); c.lineTo(x - 80, H); c.stroke(); }
-    if (!pl) { NKArcade.glowText(c, 'PULSE RUNNER', W / 2, 180, 60, '#22d3ee'); return; }
-
+    const off = bgOff || performance.now() * 0.25;
+    c.drawImage(skyBg(B), 0, 0, W, H);
+    [0.12, 0.28, 0.5].forEach((sp, layer) => {
+      const img = skyline(B, layer), x = -((off * sp) % (W * 2));
+      c.drawImage(img, x, 0, W * 2, H); c.drawImage(img, x + W * 2, 0, W * 2, H);
+    });
+    const gt = groundTex(B), gx = -(off % 120);
+    for (let x = gx; x < W; x += 120) c.drawImage(gt, x, GROUND, 120, H - GROUND);
+    c.fillStyle = B.line; c.fillRect(0, GROUND - 1, W, 3);
+    NKArcade.glow(c, W / 2, GROUND, 30, B.line, 0.0);
+    if (!pl) { NKArcade.glowText(c, 'PULSE RUNNER', W / 2, 160, 60, '#22d3ee'); return; }
+    const t = A.time;
     for (const o of obs) {
-      if (o.type === 'pit') { c.fillStyle = '#000'; c.fillRect(o.x, GROUND - 1, o.w, H); c.fillStyle = B.accent; c.globalAlpha = 0.3; c.fillRect(o.x, H - 20, o.w, 20); c.globalAlpha = 1; }
-      else if (o.type === 'spike') {
-        c.fillStyle = B.accent; c.shadowColor = B.accent; c.shadowBlur = 8;
+      if (o.type === 'pit') {
+        const pg = c.createLinearGradient(0, GROUND, 0, H); pg.addColorStop(0, '#000'); pg.addColorStop(1, B.accent);
+        c.fillStyle = pg; c.fillRect(o.x, GROUND - 1, o.w, H);
+        c.fillStyle = 'rgba(255,255,255,.15)'; c.fillRect(o.x, GROUND - 1, 3, H); c.fillRect(o.x + o.w - 3, GROUND - 1, 3, H);
+      } else if (o.type === 'spike') {
         const n = Math.round(o.w / 15);
-        for (let i = 0; i < n; i++) { c.beginPath(); c.moveTo(o.x + i * 15, GROUND); c.lineTo(o.x + i * 15 + 7.5, o.y); c.lineTo(o.x + i * 15 + 15, GROUND); c.fill(); }
-        c.shadowBlur = 0;
+        NKArcade.glow(c, o.x + o.w / 2, GROUND - 10, o.w, B.accent, 0.25);
+        for (let i = 0; i < n; i++) {
+          const sx = o.x + i * 15;
+          const sg = c.createLinearGradient(sx, 0, sx + 15, 0); sg.addColorStop(0, '#e2e8f0'); sg.addColorStop(0.5, '#94a3b8'); sg.addColorStop(1, '#334155');
+          c.fillStyle = sg; c.beginPath(); c.moveTo(sx, GROUND); c.lineTo(sx + 7.5, o.y); c.lineTo(sx + 15, GROUND); c.fill();
+          c.fillStyle = B.accent; c.beginPath(); c.moveTo(sx + 5.5, o.y + 8); c.lineTo(sx + 7.5, o.y); c.lineTo(sx + 9.5, o.y + 8); c.fill();
+        }
       } else if (o.type === 'bar') {
-        c.fillStyle = '#0008'; c.fillRect(o.x + 20, 0, 10, o.y);
-        c.fillStyle = B.accent; c.fillRect(o.x, o.y, o.w, o.h);
-        c.fillStyle = '#0006'; for (let i = 0; i < 4; i++) c.fillRect(o.x, o.y + 10 + i * 20, o.w, 8);
+        c.fillStyle = '#111827'; c.fillRect(o.x + 4, 0, 6, o.y); c.fillRect(o.x + o.w - 10, 0, 6, o.y);
+        const bg = c.createLinearGradient(0, o.y, 0, o.y + o.h); bg.addColorStop(0, NKArcade.shade(B.accent, 0.3)); bg.addColorStop(1, NKArcade.shade(B.accent, -0.5));
+        c.fillStyle = bg; c.fillRect(o.x, o.y, o.w, o.h);
+        c.fillStyle = 'rgba(0,0,0,.55)'; for (let i = 0; i < 4; i++) { c.beginPath(); c.moveTo(o.x, o.y + 6 + i * 20); c.lineTo(o.x + 12, o.y + 6 + i * 20); c.lineTo(o.x, o.y + 18 + i * 20); c.fill(); c.fillRect(o.x + 16, o.y + 6 + i * 20, o.w - 16, 8); }
+        NKArcade.glow(c, o.x + o.w / 2, o.y + o.h, 40, B.accent, 0.35);
       } else if (o.type === 'block') {
-        c.fillStyle = B.line; c.globalAlpha = 0.9; c.fillRect(o.x, o.y, o.w, o.h); c.globalAlpha = 1;
-        c.strokeStyle = '#fff6'; c.strokeRect(o.x + 4.5, o.y + 4.5, o.w - 9, o.h - 9);
+        c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(o.x + 6, o.y + 6, o.w, o.h);
+        const bg = c.createLinearGradient(o.x, o.y, o.x + o.w, o.y + o.h); bg.addColorStop(0, '#64748b'); bg.addColorStop(1, '#1e293b');
+        c.fillStyle = bg; c.fillRect(o.x, o.y, o.w, o.h);
+        c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 2; c.strokeRect(o.x + 1, o.y + 1, o.w - 2, o.h - 2);
+        c.strokeStyle = 'rgba(255,255,255,.18)'; c.beginPath(); c.moveTo(o.x + 4, o.y + 4); c.lineTo(o.x + o.w - 4, o.y + o.h - 4); c.moveTo(o.x + o.w - 4, o.y + 4); c.lineTo(o.x + 4, o.y + o.h - 4); c.stroke();
+        c.fillStyle = B.line; c.fillRect(o.x, o.y, o.w, 3); c.lineWidth = 1;
       } else if (o.type === 'drone') {
         const y = o.y + o.by;
-        c.fillStyle = '#f87171'; c.shadowColor = '#f87171'; c.shadowBlur = 12;
-        NKArcade.roundRect(c, o.x - 18, y - 10, 36, 20, 8); c.fill(); c.shadowBlur = 0;
-        c.fillStyle = '#fff'; c.fillRect(o.x - 8, y - 3, 6, 6);
-        c.strokeStyle = '#fff8'; c.beginPath(); c.moveTo(o.x - 22, y - 14 + Math.sin(A.time * 40) * 2); c.lineTo(o.x + 22, y - 14 - Math.sin(A.time * 40) * 2); c.stroke();
+        NKArcade.glow(c, o.x, y + 14, 26, '#f87171', 0.35);
+        const dg = c.createLinearGradient(0, y - 10, 0, y + 10); dg.addColorStop(0, '#fca5a5'); dg.addColorStop(0.5, '#dc2626'); dg.addColorStop(1, '#450a0a');
+        c.fillStyle = dg; NKArcade.roundRect(c, o.x - 18, y - 9, 36, 18, 8); c.fill();
+        c.fillStyle = '#111'; NKArcade.roundRect(c, o.x - 10, y - 4, 14, 8, 3); c.fill();
+        c.fillStyle = '#fef08a'; c.beginPath(); c.arc(o.x - 5, y, 2.5, 0, 7); c.fill();
+        c.fillStyle = '#334155'; c.fillRect(o.x - 1, y - 14, 2, 5);
+        c.fillStyle = 'rgba(226,232,240,.75)'; const sw = Math.abs(Math.sin(t * 50)) * 20 + 4;
+        c.fillRect(o.x - sw, y - 15, sw * 2, 2);
       } else if (o.type === 'saw') {
         const sy = o.y - Math.abs(Math.sin(o.ph)) * o.range;
-        c.strokeStyle = '#fff3'; c.beginPath(); c.moveTo(o.x, GROUND); c.lineTo(o.x, o.y - o.range); c.stroke();
-        c.save(); c.translate(o.x, sy); c.rotate(A.time * 14);
-        c.fillStyle = '#cbd5e1';
-        c.beginPath(); for (let i = 0; i < 16; i++) { const r = i % 2 ? 14 : 22; const a = i * Math.PI / 8; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill();
-        c.fillStyle = '#475569'; c.beginPath(); c.arc(0, 0, 5, 0, 7); c.fill(); c.restore();
+        c.fillStyle = '#1f2937'; c.fillRect(o.x - 2, o.y - o.range - 10, 4, o.range + 40);
+        c.save(); c.translate(o.x, sy); c.rotate(t * 14);
+        const sg = c.createRadialGradient(-5, -5, 2, 0, 0, 22); sg.addColorStop(0, '#f8fafc'); sg.addColorStop(0.6, '#94a3b8'); sg.addColorStop(1, '#334155');
+        c.fillStyle = sg; c.beginPath(); for (let i = 0; i < 16; i++) { const r = i % 2 ? 15 : 22; const a = i * Math.PI / 8; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill();
+        c.fillStyle = '#dc2626'; c.beginPath(); c.arc(0, 0, 5, 0, 7); c.fill();
+        c.restore();
       }
     }
     for (const co of coins) {
-      const s = Math.abs(Math.sin(A.time * 5 + co.x * 0.02));
-      c.fillStyle = '#fde047'; c.beginPath(); c.ellipse(co.x, co.y, 8 * s + 2, 9, 0, 0, 7); c.fill();
-      c.fillStyle = '#fbbf24'; c.beginPath(); c.ellipse(co.x, co.y, (8 * s + 2) * 0.5, 5, 0, 0, 7); c.fill();
+      const s = Math.abs(Math.sin(t * 5 + co.x * 0.02));
+      NKArcade.glow(c, co.x, co.y, 14, '#fde047', 0.4);
+      const cg = c.createLinearGradient(co.x - 8, co.y - 9, co.x + 8, co.y + 9); cg.addColorStop(0, '#fef9c3'); cg.addColorStop(0.5, '#facc15'); cg.addColorStop(1, '#a16207');
+      c.fillStyle = cg; c.beginPath(); c.ellipse(co.x, co.y, 8 * s + 1.5, 9, 0, 0, 7); c.fill();
+      c.fillStyle = 'rgba(161,98,7,.8)'; c.beginPath(); c.ellipse(co.x, co.y, (8 * s + 1.5) * 0.45, 5, 0, 0, 7); c.fill();
     }
     const PC = { magnet: '#f87171', shield: '#38bdf8', double: '#fde047', jet: '#c084fc' };
     const PI = { magnet: '🧲', shield: '🛡', double: '×2', jet: '🚀' };
     for (const p of powers) {
-      c.fillStyle = PC[p.type]; c.globalAlpha = 0.3; c.beginPath(); c.arc(p.x, p.y + Math.sin(A.time * 4) * 6, 22, 0, 7); c.fill(); c.globalAlpha = 1;
-      c.font = '20px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText(PI[p.type], p.x, p.y + Math.sin(A.time * 4) * 6);
+      const py = p.y + Math.sin(t * 4) * 6;
+      NKArcade.glow(c, p.x, py, 34, PC[p.type], 0.5);
+      c.fillStyle = 'rgba(10,14,25,.85)'; c.beginPath(); c.arc(p.x, py, 17, 0, 7); c.fill();
+      c.strokeStyle = PC[p.type]; c.lineWidth = 2; c.stroke(); c.lineWidth = 1;
+      c.font = '18px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.fillText(PI[p.type], p.x, py + 1);
     }
-    // player
-    if (alive || A.state !== 'over') {
+    if (alive) {
       const sliding = pl.slide > 0 && pl.onGround;
-      const ph = sliding ? 22 : pl.h, pw = sliding ? 44 : pl.w;
-      if (!(pl.inv > 0 && Math.sin(A.time * 40) > 0)) {
-        c.save(); c.translate(pl.x, pl.y - ph / 2);
-        if (!pl.onGround && effects.jet <= 0 && pl.jumps === 2) c.rotate(pl.rot);
-        c.fillStyle = skinCol(A.time); c.shadowColor = c.fillStyle; c.shadowBlur = 16;
-        NKArcade.roundRect(c, -pw / 2, -ph / 2, pw, ph, 8); c.fill(); c.shadowBlur = 0;
-        c.fillStyle = '#05080c'; c.fillRect(pw / 2 - 12, -ph / 2 + 8, 8, 6);
-        c.restore();
+      if (!(pl.inv > 0 && Math.sin(t * 40) > 0)) {
+        NKArcade.glow(c, pl.x, pl.y - 28, 40, skin.trail === 'rainbow' ? '#a78bfa' : skin.trail, 0.25);
+        drawRunner(c, pl.x, pl.y, sliding, t);
       }
-      if (effects.shield > 0) { c.strokeStyle = '#38bdf8'; c.lineWidth = 2; c.beginPath(); c.arc(pl.x, pl.y - ph / 2, 34, 0, 7); c.stroke(); c.lineWidth = 1; }
-      if (effects.jet > 0) P.emit(pl.x - 10, pl.y, { n: 2, color: ['#fb923c', '#fde047'], speed: 160, angle: Math.PI / 2 + 0.6, spread: 0.6, life: 0.3 });
+      if (effects.shield > 0) { c.strokeStyle = 'rgba(56,189,248,.8)'; c.lineWidth = 2; c.beginPath(); c.arc(pl.x, pl.y - 26, 36, 0, 7); c.stroke(); NKArcade.glow(c, pl.x, pl.y - 26, 40, '#38bdf8', 0.15); c.lineWidth = 1; }
+      if (effects.jet > 0) P.emit(pl.x - 10, pl.y - 20, { n: 2, color: ['#fb923c', '#fde047'], speed: 160, angle: Math.PI / 2 + 0.6, spread: 0.6, life: 0.3 });
     }
     P.draw(c); F.draw(c);
-    // missions panel
-    c.textAlign = 'left'; c.font = '700 12px system-ui';
+    c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = '700 12px system-ui';
     mission.forEach((m, i) => {
-      c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(12, 12 + i * 22, 280, 19);
-      c.fillStyle = m.done ? '#4ade80' : 'rgba(255,255,255,.85)';
+      c.fillStyle = 'rgba(0,0,0,.5)'; NKArcade.roundRect(c, 12, 12 + i * 24, 300, 20, 6); c.fill();
+      c.fillStyle = m.done ? '#4ade80' : 'rgba(255,255,255,.9)';
       const prog = Math.min(m.n, Math.floor(stats[m.id]));
-      c.fillText(`${m.done ? '✔' : '◻'} ${m.txt}  (${prog}/${m.n})`, 18, 26 + i * 22);
+      c.fillText(`${m.done ? '✔' : '◻'} ${m.txt}  (${prog}/${m.n})`, 20, 22 + i * 24);
     });
-    // effects
     let ex = W - 20;
     for (const k of Object.keys(effects)) if (effects[k] > 0) {
       c.textAlign = 'right'; c.fillStyle = PC[k]; c.font = '800 13px system-ui';
-      c.fillText(`${PI[k]} ${k === 'shield' ? '' : effects[k].toFixed(1) + 's'}`, ex, 26); ex -= 80;
+      c.fillText(`${PI[k]} ${k === 'shield' ? '' : effects[k].toFixed(1) + 's'}`, ex, 22); ex -= 80;
     }
     if (biomeT > 0) { c.globalAlpha = Math.min(1, biomeT); NKArcade.glowText(c, B.name.toUpperCase(), W / 2, 150, 42, B.line); c.globalAlpha = 1; }
   }

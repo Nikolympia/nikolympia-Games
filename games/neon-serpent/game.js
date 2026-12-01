@@ -41,7 +41,7 @@
   const { ctx, particles: P, floaters: F } = A;
 
   let snake, dir, queue, grow, foods, walls, hunters, powers, score, level, eaten, combo, comboT,
-    stepT, alive, effects, dashCharge, goldEaten, maxLen, deathT, wallSet, levelFlash;
+    stepT, alive, effects, dashCharge, goldEaten, maxLen, deathT, wallSet, levelFlash, from;
 
   const key = (x, y) => x + ',' + y;
   const rnd = (n) => (Math.random() * n) | 0;
@@ -121,6 +121,7 @@
     score = 0; level = 1; eaten = 0; combo = 1; comboT = 0; stepT = 0; alive = true;
     effects = { ghost: 0, magnet: 0, slow: 0, double: 0 };
     dashCharge = 0; goldEaten = 0; maxLen = 4; deathT = 0; levelFlash = 0;
+    from = snake.map((p) => ({ x: p.x, y: p.y }));
     buildWalls();
     spawnFood(); spawnFood();
   };
@@ -128,7 +129,10 @@
   function turn(nx, ny) {
     const last = queue.length ? queue[queue.length - 1] : dir;
     if ((nx === -last.x && ny === -last.y) || (nx === last.x && ny === last.y)) return;
+    const wasEmpty = !queue.length;
     if (queue.length < 3) queue.push({ x: nx, y: ny });
+    // Instant response: if we're past half a step, take the turn right now.
+    if (wasEmpty && alive && A.state === 'playing' && stepT >= stepInterval() * 0.45) { stepT = 0; step(false); }
   }
   A.onKey = function (k) {
     if (k === 'ArrowUp' || k === 'w') turn(0, -1);
@@ -175,6 +179,7 @@
     if (A.mode === 'wrap') { nx = (nx + COLS) % COLS; ny = (ny + ROWS) % ROWS; }
     else if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) { die('wall'); return; }
     if (wallSet.has(key(nx, ny))) { die('wall'); return; }
+    const old = snake.map((p) => ({ x: p.x, y: p.y }));
     const tailWillMove = grow === 0;
     const bodyHit = snake.some((s, i) => s.x === nx && s.y === ny && !(tailWillMove && i === snake.length - 1));
     if (bodyHit && effects.ghost <= 0) { die('self'); return; }
@@ -182,6 +187,8 @@
     snake.unshift({ x: nx, y: ny });
     if (grow > 0) grow--; else snake.pop();
     if (snake.length > maxLen) maxLen = snake.length;
+    from = snake.map((_, i) => { const o = i === 0 ? old[0] : old[i - 1]; return o ? { x: o.x, y: o.y } : { x: snake[i].x, y: snake[i].y }; });
+    if (isDash) from = snake.map((p) => ({ x: p.x, y: p.y }));
 
     // food
     for (let i = foods.length - 1; i >= 0; i--) {
@@ -316,94 +323,164 @@
   }
 
   // ─── Render ───
-  function render(c) {
-    c.fillStyle = '#04070a'; c.fillRect(0, 0, A.W, A.H);
-    // grid
-    c.strokeStyle = 'rgba(74,222,128,0.05)'; c.lineWidth = 1;
-    c.beginPath();
-    for (let x = 0; x <= COLS; x++) { c.moveTo(x * CELL + 0.5, 0); c.lineTo(x * CELL + 0.5, A.H); }
-    for (let y = 0; y <= ROWS; y++) { c.moveTo(0, y * CELL + 0.5); c.lineTo(A.W, y * CELL + 0.5); }
-    c.stroke();
-    if (!snake) { drawAttract(c); return; }
-    if (A.mode === 'wrap') { c.strokeStyle = 'rgba(167,139,250,.35)'; c.setLineDash([6, 6]); c.strokeRect(2, 2, A.W - 4, A.H - 4); c.setLineDash([]); }
-    else { c.strokeStyle = 'rgba(74,222,128,.4)'; c.lineWidth = 2; c.strokeRect(1, 1, A.W - 2, A.H - 2); }
-
-    // walls
-    for (const w of walls) {
-      c.fillStyle = '#1e293b'; c.fillRect(w.x * CELL + 1, w.y * CELL + 1, CELL - 2, CELL - 2);
-      c.fillStyle = '#334155'; c.fillRect(w.x * CELL + 3, w.y * CELL + 3, CELL - 6, 4);
+  const HUES = 16;
+  function segSprite(i) {
+    return NKArcade.sprite('seg' + i, 40, 40, (g) => {
+      const hue = 150 - i * 5;
+      const gr = g.createRadialGradient(15, 13, 2, 20, 20, 20);
+      gr.addColorStop(0, `hsl(${hue},100%,85%)`);
+      gr.addColorStop(0.35, `hsl(${hue},90%,58%)`);
+      gr.addColorStop(1, `hsl(${hue + 20},90%,22%)`);
+      g.fillStyle = gr; g.beginPath(); g.arc(20, 20, 19, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(14, 12, 6, 3.5, -0.6, 0, Math.PI * 2); g.fill();
+    });
+  }
+  function orbSprite(col, key) {
+    return NKArcade.sprite('orb' + key, 40, 40, (g) => {
+      const gr = g.createRadialGradient(15, 14, 1, 20, 20, 18);
+      gr.addColorStop(0, '#fff'); gr.addColorStop(0.3, col); gr.addColorStop(1, NKArcade.shade(col, -0.6));
+      g.fillStyle = gr; g.beginPath(); g.arc(20, 20, 17, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5; g.beginPath(); g.arc(20, 20, 15, 3.6, 5.2); g.stroke();
+    });
+  }
+  function wallSprite() {
+    return NKArcade.sprite('wall', CELL, CELL, (g) => {
+      const gr = g.createLinearGradient(0, 0, 0, CELL);
+      gr.addColorStop(0, '#3b4a63'); gr.addColorStop(1, '#151c28');
+      g.fillStyle = gr; g.fillRect(0, 0, CELL, CELL);
+      g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, 0, CELL, 2); g.fillRect(0, 0, 2, CELL);
+      g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, CELL - 2, CELL, 2); g.fillRect(CELL - 2, 0, 2, CELL);
+      g.fillStyle = 'rgba(148,163,184,.5)';
+      [[5, 5], [CELL - 7, 5], [5, CELL - 7], [CELL - 7, CELL - 7]].forEach(([x, y]) => g.fillRect(x, y, 2, 2));
+      g.strokeStyle = 'rgba(244,114,182,.35)'; g.beginPath(); g.moveTo(6, CELL / 2); g.lineTo(CELL - 6, CELL / 2); g.stroke();
+    });
+  }
+  function background(g, w, h) {
+    const gr = g.createRadialGradient(w / 2, h * 0.4, 50, w / 2, h / 2, w * 0.75);
+    gr.addColorStop(0, '#0b1f1a'); gr.addColorStop(0.6, '#060d12'); gr.addColorStop(1, '#020406');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    // floor tiles
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+      g.fillStyle = (x + y) % 2 ? 'rgba(74,222,128,.025)' : 'rgba(34,211,238,.02)';
+      g.fillRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2);
     }
+    g.strokeStyle = 'rgba(74,222,128,.07)'; g.lineWidth = 1; g.beginPath();
+    for (let x = 0; x <= COLS; x++) { g.moveTo(x * CELL + 0.5, 0); g.lineTo(x * CELL + 0.5, h); }
+    for (let y = 0; y <= ROWS; y++) { g.moveTo(0, y * CELL + 0.5); g.lineTo(w, y * CELL + 0.5); }
+    g.stroke();
+    // circuit traces
+    const r = NKArcade.rng(42);
+    g.strokeStyle = 'rgba(34,211,238,.06)'; g.lineWidth = 2;
+    for (let i = 0; i < 26; i++) {
+      let x = (r() * COLS | 0) * CELL, y = (r() * ROWS | 0) * CELL;
+      g.beginPath(); g.moveTo(x, y);
+      for (let k = 0; k < 4; k++) { if (r() < 0.5) x += (r() < 0.5 ? -1 : 1) * CELL * (1 + (r() * 3 | 0)); else y += (r() < 0.5 ? -1 : 1) * CELL * (1 + (r() * 3 | 0)); g.lineTo(x, y); }
+      g.stroke();
+      g.fillStyle = 'rgba(34,211,238,.12)'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill();
+    }
+    NKArcade.vignette(g, w, h, 0.65);
+  }
+
+  function render(c) {
+    c.drawImage(A.layer('bg', background), 0, 0, A.W, A.H);
+    if (!snake) { drawAttract(c); return; }
     const t = A.time;
+    // arena border
+    c.strokeStyle = A.mode === 'wrap' ? 'rgba(167,139,250,.55)' : 'rgba(74,222,128,.55)';
+    c.lineWidth = 2; if (A.mode === 'wrap') c.setLineDash([8, 6]);
+    c.strokeRect(1, 1, A.W - 2, A.H - 2); c.setLineDash([]);
+
+    const ws = wallSprite();
+    for (const w of walls) {
+      c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(w.x * CELL + 3, w.y * CELL + 4, CELL, CELL);
+      c.drawImage(ws, w.x * CELL, w.y * CELL, CELL, CELL);
+    }
     // foods
     for (const f of foods) {
-      const cx = f.x * CELL + CELL / 2, cy = f.y * CELL + CELL / 2;
+      if (f.t < 2 && Math.sin(t * 20) > 0) continue;
+      const cx = f.x * CELL + CELL / 2, cy = f.y * CELL + CELL / 2 + Math.sin(t * 4 + f.x) * 1.5;
       const col = f.type === 'gold' ? '#fbbf24' : f.type === 'blue' ? '#38bdf8' : '#f472b6';
-      const pulse = 1 + Math.sin(t * 6 + f.x) * 0.12;
-      const blink = f.t < 2 && Math.sin(t * 20) > 0;
-      if (blink) continue;
-      c.shadowColor = col; c.shadowBlur = 16;
-      c.fillStyle = col;
-      c.beginPath(); c.arc(cx, cy, CELL * 0.32 * pulse, 0, Math.PI * 2); c.fill();
-      c.shadowBlur = 0;
-      c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.arc(cx - 3, cy - 3, 2.5, 0, Math.PI * 2); c.fill();
+      NKArcade.glow(c, cx, cy, 26 + Math.sin(t * 6 + f.y) * 3, col, 0.5);
+      c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(cx + 2, cy + 9, 7, 2.5, 0, 0, 7); c.fill();
+      const sz = CELL * 0.72;
+      c.drawImage(orbSprite(col, f.type), cx - sz / 2, cy - sz / 2, sz, sz);
+      if (f.type === 'gold') { c.strokeStyle = `rgba(251,191,36,${0.5 + Math.sin(t * 8) * 0.3})`; c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, 13 + (t * 20 % 6), 0, 7); c.stroke(); }
     }
     for (const p of powers) {
-      const cx = p.x * CELL + CELL / 2, cy = p.y * CELL + CELL / 2;
       if (p.t < 2 && Math.sin(t * 20) > 0) continue;
-      c.save(); c.translate(cx, cy); c.rotate(t * 2);
-      c.strokeStyle = POWER_COL[p.type]; c.lineWidth = 2; c.shadowColor = POWER_COL[p.type]; c.shadowBlur = 12;
-      c.strokeRect(-9, -9, 18, 18); c.restore(); c.shadowBlur = 0;
-      c.font = '13px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff';
+      const cx = p.x * CELL + CELL / 2, cy = p.y * CELL + CELL / 2;
+      NKArcade.glow(c, cx, cy, 30, POWER_COL[p.type], 0.55);
+      c.save(); c.translate(cx, cy); c.rotate(t * 1.5);
+      c.fillStyle = 'rgba(10,14,20,.9)'; c.strokeStyle = POWER_COL[p.type]; c.lineWidth = 2;
+      c.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; c.lineTo(Math.cos(a) * 12, Math.sin(a) * 12); } c.closePath(); c.fill(); c.stroke();
+      c.restore();
+      c.font = '700 12px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff';
       c.fillText(POWER_ICON[p.type], cx, cy + 1);
     }
-    // hunters
     for (const m of hunters) {
       const cx = m.x * CELL + CELL / 2, cy = m.y * CELL + CELL / 2;
+      NKArcade.glow(c, cx, cy, 30, '#ef4444', 0.55);
       c.save(); c.translate(cx, cy); c.rotate(t * 5);
-      c.fillStyle = '#ef4444'; c.shadowColor = '#ef4444'; c.shadowBlur = 14;
-      c.beginPath();
-      for (let i = 0; i < 8; i++) { const r = i % 2 ? 5 : 11; const a = i * Math.PI / 4; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-      c.closePath(); c.fill(); c.restore(); c.shadowBlur = 0;
+      const gr = c.createRadialGradient(-2, -2, 1, 0, 0, 12); gr.addColorStop(0, '#fecaca'); gr.addColorStop(0.4, '#ef4444'); gr.addColorStop(1, '#7f1d1d');
+      c.fillStyle = gr; c.beginPath();
+      for (let i = 0; i < 10; i++) { const r = i % 2 ? 5 : 12; const a = i * Math.PI / 5; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+      c.closePath(); c.fill(); c.restore();
+      c.fillStyle = '#fff'; c.fillRect(cx - 3, cy - 2, 2, 2); c.fillRect(cx + 1, cy - 2, 2, 2);
     }
-    // snake
+    // snake (interpolated)
+    const k = alive ? NKArcade.clamp(stepT / stepInterval(), 0, 1) : 1;
+    const pts = snake.map((s, i) => {
+      const f = from && from[i] ? from[i] : s;
+      if (Math.abs(f.x - s.x) > 1 || Math.abs(f.y - s.y) > 1) return { x: s.x * CELL + CELL / 2, y: s.y * CELL + CELL / 2 };
+      return { x: (f.x + (s.x - f.x) * k) * CELL + CELL / 2, y: (f.y + (s.y - f.y) * k) * CELL + CELL / 2 };
+    });
     const ghost = effects.ghost > 0;
-    for (let i = snake.length - 1; i >= 0; i--) {
-      const s = snake[i];
-      const k = i / Math.max(1, snake.length - 1);
-      const hue = 140 - k * 60 + (effects.double > 0 ? Math.sin(t * 8 + i) * 40 : 0);
-      c.globalAlpha = ghost ? 0.45 + Math.sin(t * 10) * 0.15 : 1;
-      c.fillStyle = `hsl(${hue},85%,${58 - k * 18}%)`;
-      if (i === 0) { c.shadowColor = '#4ade80'; c.shadowBlur = 18; }
-      const pad = i === 0 ? 1 : 2 + k * 2;
-      NKArcade.roundRect(c, s.x * CELL + pad, s.y * CELL + pad, CELL - pad * 2, CELL - pad * 2, 6);
-      c.fill(); c.shadowBlur = 0;
+    c.globalAlpha = ghost ? 0.5 + Math.sin(t * 10) * 0.15 : 1;
+    // shadow + body tube
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = CELL * 0.8;
+    c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p.x + 3, p.y + 5) : c.moveTo(p.x + 3, p.y + 5))); c.stroke();
+    c.strokeStyle = '#0f5132'; c.lineWidth = CELL * 0.62;
+    c.beginPath(); let prev = null;
+    pts.forEach((p) => { if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) > CELL * 1.5) c.moveTo(p.x, p.y); else if (!prev) c.moveTo(p.x, p.y); else c.lineTo(p.x, p.y); prev = p; });
+    c.stroke();
+    for (let i = pts.length - 1; i >= 0; i--) {
+      const p = pts[i];
+      const sz = (i === 0 ? CELL * 1.02 : CELL * (0.86 - Math.min(0.3, i / snake.length * 0.3)));
+      const hi = effects.double > 0 ? ((i + (t * 10 | 0)) % HUES) : Math.min(HUES - 1, Math.floor(i / Math.max(1, snake.length) * HUES));
+      c.drawImage(segSprite(hi), p.x - sz / 2, p.y - sz / 2, sz, sz);
     }
     c.globalAlpha = 1;
-    // eyes
     if (alive) {
-      const h = snake[0];
-      const cx = h.x * CELL + CELL / 2, cy = h.y * CELL + CELL / 2;
-      const ex = dir.y !== 0 ? 5 : 0, ey = dir.x !== 0 ? 5 : 0;
-      c.fillStyle = '#04070a';
-      c.beginPath(); c.arc(cx + dir.x * 4 + ex, cy + dir.y * 4 + ey, 2.6, 0, 7); c.arc(cx + dir.x * 4 - ex, cy + dir.y * 4 - ey, 2.6, 0, 7); c.fill();
+      const h = pts[0];
+      NKArcade.glow(c, h.x, h.y, 34, '#4ade80', 0.35);
+      const px = -dir.y, py = dir.x;
+      for (const sgn of [1, -1]) {
+        const ex = h.x + dir.x * 4 + px * 5 * sgn, ey = h.y + dir.y * 4 + py * 5 * sgn;
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(ex, ey, 3.6, 0, 7); c.fill();
+        c.fillStyle = '#04070a'; c.beginPath(); c.arc(ex + dir.x * 1.4, ey + dir.y * 1.4, 2, 0, 7); c.fill();
+      }
+      if (effects.magnet > 0) { c.strokeStyle = 'rgba(248,113,113,.35)'; c.beginPath(); c.arc(h.x, h.y, 40 + (t * 60 % 30), 0, 7); c.stroke(); }
     }
     P.draw(c); F.draw(c);
-    // combo meter + dash meter
+    // UI meters
     if (comboT > 0 && combo > 1) {
-      c.fillStyle = 'rgba(244,114,182,.8)'; c.fillRect(0, A.H - 4, A.W * (comboT / 3), 4);
+      const gr = c.createLinearGradient(0, 0, A.W, 0); gr.addColorStop(0, '#f472b6'); gr.addColorStop(1, '#fbbf24');
+      c.fillStyle = gr; c.fillRect(0, A.H - 4, A.W * (comboT / 3), 4);
     }
-    c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(8, 8, 80, 8);
-    c.fillStyle = dashCharge >= 1 ? '#fbbf24' : '#22d3ee'; c.fillRect(8, 8, 80 * dashCharge, 8);
-    c.font = '700 10px system-ui'; c.textAlign = 'left'; c.fillStyle = dashCharge >= 1 ? '#fbbf24' : 'rgba(255,255,255,.6)';
-    c.fillText(dashCharge >= 1 ? 'DASH READY (Space)' : 'DASH', 94, 13);
+    c.fillStyle = 'rgba(0,0,0,.45)'; NKArcade.roundRect(c, 6, 6, 190, 20, 6); c.fill();
+    c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(12, 12, 80, 8);
+    c.fillStyle = dashCharge >= 1 ? '#fbbf24' : '#22d3ee'; c.fillRect(12, 12, 80 * dashCharge, 8);
+    c.font = '700 10px system-ui'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = dashCharge >= 1 ? '#fbbf24' : 'rgba(255,255,255,.7)';
+    c.fillText(dashCharge >= 1 ? 'DASH READY (Space)' : 'DASH', 98, 16);
     if (levelFlash > 0) { c.fillStyle = `rgba(244,114,182,${levelFlash * 0.06})`; c.fillRect(0, 0, A.W, A.H); }
   }
 
   function drawAttract(c) {
     const t = performance.now() / 1000;
-    for (let i = 0; i < 20; i++) {
-      const x = A.W / 2 + Math.cos(t + i * 0.3) * (160 + i * 4), y = A.H / 2 + Math.sin(t * 1.3 + i * 0.3) * 100;
-      c.fillStyle = `hsl(${140 - i * 3},85%,55%)`; c.fillRect(x - 10, y - 10, 20, 20);
+    for (let i = 19; i >= 0; i--) {
+      const x = A.W / 2 + Math.cos(t + i * 0.25) * (170 + i * 3), y = A.H / 2 + Math.sin(t * 1.3 + i * 0.25) * 110;
+      c.drawImage(segSprite(Math.min(HUES - 1, i)), x - 13, y - 13, 26, 26);
     }
   }
 

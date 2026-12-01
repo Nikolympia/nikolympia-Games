@@ -4,6 +4,9 @@
 const firebaseConfig = {
   apiKey: "AIzaSyB8al6E_vdGswtlt4u-2-_EUd_N4jvtd-A",
   authDomain: "nikolympia-games.firebaseapp.com",
+  // Realtime Database (used by Nikolympia Strike multiplayer). If your database is not in
+  // us-central1, copy the exact URL from Firebase Console → Realtime Database.
+  databaseURL: "https://nikolympia-games-default-rtdb.firebaseio.com",
   projectId: "nikolympia-games",
   storageBucket: "nikolympia-games.firebasestorage.app",
   messagingSenderId: "290202105522",

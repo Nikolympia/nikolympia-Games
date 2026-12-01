@@ -80,7 +80,9 @@
   }
 
   function move(dir) {
-    if (!alive || animT > 0.02) return;
+    if (!alive) return;
+    // Never drop input: finish any running animation instantly.
+    if (animT > 0) { animT = 0; tiles = tiles.filter((t) => !t.dying); tiles.forEach((t) => { t.px = t.x; t.py = t.y; }); }
     tool = null; swapFirst = null;
     const snap = snapshot();
     const dx = dir === 'left' ? -1 : dir === 'right' ? 1 : 0, dy = dir === 'up' ? -1 : dir === 'down' ? 1 : 0;
@@ -115,8 +117,7 @@
     if (!moved) return;
     history.push(snap); if (history.length > 10) history.shift();
     moves++;
-    animT = 0.12;
-    setTimeout(() => { tiles = tiles.filter((t) => !removed.includes(t)); }, 110);
+    animT = 0.11;
     let bonus = 0;
     if (merges >= 2) {
       bonus = Math.round(gained * 0.25 * (merges - 1));
@@ -132,7 +133,8 @@
     });
     if (maxTile >= 256) A.unlock('t256'); if (maxTile >= 512) A.unlock('t512'); if (maxTile >= 1024) { A.unlock('t1024'); if (!usedUndo) A.unlock('nounso'); }
     if (maxTile >= 2048) A.unlock('t2048'); if (maxTile >= 4096) A.unlock('t4096');
-    setTimeout(() => { addRandom(); if (!canMove()) end(); }, 120);
+    addRandom();
+    if (!canMove()) setTimeout(() => end(), 400);
   }
   let milestones = {};
   const _start = A.onStart;
@@ -217,6 +219,7 @@
     }
   };
   A.onSwipe = (d) => move(d);
+  A.tapOnDown = true;
   A.onKey = function (k) {
     if (k === 'ArrowUp' || k === 'w') move('up');
     else if (k === 'ArrowDown' || k === 's') move('down');
@@ -229,7 +232,7 @@
   };
 
   function update(dt) {
-    if (animT > 0) animT -= dt;
+    if (animT > 0) { animT -= dt; if (animT <= 0) { animT = 0; tiles = tiles.filter((t) => !t.dying); } }
     for (const t of tiles) { if (t.born < 1) t.born = Math.min(1, t.born + dt * 7); if (t.pop > 0) t.pop -= dt; }
     if (comboText) { comboText.t -= dt; if (comboText.t <= 0) comboText = null; }
     if (alive && A.mode === 'rush') { timeLeft -= dt; if (timeLeft <= 0) { timeLeft = 0; end(true); } }
@@ -237,61 +240,88 @@
     A.hud(`<span class="nk-h"><span>Score</span><b>${score.toLocaleString()}</b></span><span class="nk-h"><span>Max</span><b>${maxTile}</b></span>${A.mode === 'rush' ? `<span class="nk-h"><span>Time</span><b>${Math.floor(timeLeft / 60)}:${String(Math.floor(timeLeft % 60)).padStart(2, '0')}</b></span>` : ''}`);
   }
 
+  function tileSprite(v, size) {
+    const s = Math.round(size);
+    return NKArcade.sprite('t' + v + '_' + s, s, s, (g) => {
+      const [bg, fg] = tileCol(v);
+      const gr = g.createLinearGradient(0, 0, 0, s);
+      gr.addColorStop(0, NKArcade.shade(bg, 0.25)); gr.addColorStop(0.55, bg); gr.addColorStop(1, NKArcade.shade(bg, -0.3));
+      g.fillStyle = gr; NKArcade.roundRect(g, 0, 0, s, s, 12); g.fill();
+      const gl = g.createLinearGradient(0, 0, 0, s * 0.5); gl.addColorStop(0, 'rgba(255,255,255,.35)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gl; NKArcade.roundRect(g, 4, 3, s - 8, s * 0.45, 10); g.fill();
+      g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; NKArcade.roundRect(g, 1, 1, s - 2, s - 2, 12); g.stroke();
+      const digits = String(v).length;
+      g.font = `900 ${Math.min(s * 0.46, s * 1.55 / digits)}px system-ui,Segoe UI,sans-serif`;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillText(v, s / 2 + 1.5, s / 2 + 3.5);
+      g.fillStyle = fg; g.fillText(v, s / 2, s / 2 + 2);
+    });
+  }
+  function background(g, w, h) {
+    const gr = g.createLinearGradient(0, 0, w, h);
+    gr.addColorStop(0, '#1a1022'); gr.addColorStop(0.5, '#0f1320'); gr.addColorStop(1, '#1a1410');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    const r = NKArcade.rng(4);
+    for (let i = 0; i < 18; i++) {
+      const x = r() * w, y = r() * h, s = 30 + r() * 60;
+      g.save(); g.translate(x, y); g.rotate(r() * 0.6 - 0.3);
+      g.fillStyle = `rgba(251,191,36,${0.02 + r() * 0.04})`; NKArcade.roundRect(g, -s / 2, -s / 2, s, s, 10); g.fill(); g.restore();
+    }
+    // board frame
+    g.fillStyle = 'rgba(0,0,0,.45)'; NKArcade.roundRect(g, BOARD.x + 4, BOARD.y + 8, BOARD.s, BOARD.s, 18); g.fill();
+    const fg = g.createLinearGradient(0, BOARD.y, 0, BOARD.y + BOARD.s); fg.addColorStop(0, '#334155'); fg.addColorStop(1, '#1e293b');
+    g.fillStyle = fg; NKArcade.roundRect(g, BOARD.x, BOARD.y, BOARD.s, BOARD.s, 18); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 2; g.stroke();
+    NKArcade.vignette(g, w, h, 0.45);
+  }
   function render(c) {
-    c.fillStyle = '#0b0f17'; c.fillRect(0, 0, W, H);
+    c.drawImage(A.layer('bg', background), 0, 0, W, H);
     NKArcade.glowText(c, 'FUSION', 100, 50, 38, '#fbbf24');
-    c.font = '900 38px system-ui'; c.fillStyle = '#fb7185'; c.textAlign = 'left'; c.fillText('2048', 168, 52);
-    // score boxes
+    c.font = '900 38px system-ui'; c.fillStyle = '#fb7185'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('2048', 168, 52);
     const box = (x, label, val) => {
-      c.fillStyle = 'rgba(255,255,255,.06)'; NKArcade.roundRect(c, x, 20, 120, 58, 10); c.fill();
-      c.fillStyle = 'rgba(255,255,255,.5)'; c.font = '700 11px system-ui'; c.textAlign = 'center'; c.fillText(label, x + 60, 38);
-      c.fillStyle = '#fff'; c.font = '900 22px system-ui'; c.fillText(String(val), x + 60, 64);
+      const bg = c.createLinearGradient(0, 20, 0, 78); bg.addColorStop(0, '#334155'); bg.addColorStop(1, '#1e293b');
+      c.fillStyle = bg; NKArcade.roundRect(c, x, 20, 120, 58, 12); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.5)'; c.font = '700 11px system-ui'; c.textAlign = 'center'; c.fillText(label, x + 60, 36);
+      c.fillStyle = '#fff'; c.font = '900 22px system-ui'; c.fillText(String(val), x + 60, 60);
     };
     box(290, 'SCORE', grid ? score.toLocaleString() : 0);
     box(420, 'BEST', A.getBest().toLocaleString());
-    c.textAlign = 'left'; c.font = '13px system-ui'; c.fillStyle = 'rgba(255,255,255,.55)';
+    c.textAlign = 'left'; c.font = '13px system-ui'; c.fillStyle = 'rgba(255,255,255,.6)';
     c.fillText(N ? (A.mode === 'rush' ? `Rush — ${Math.ceil(timeLeft)}s left` : A.mode === 'mega' ? 'Mega 5×5' : 'Classic 4×4') : '', 30, 115);
     if (tool) { c.fillStyle = '#fbbf24'; c.textAlign = 'right'; c.fillText(tool === 'hammer' ? 'Click a tile to smash it' : swapFirst ? 'Click the second tile' : 'Click the first tile to swap', 530, 115); }
-    // board
-    c.fillStyle = '#1e293b'; NKArcade.roundRect(c, BOARD.x, BOARD.y, BOARD.s, BOARD.s, 16); c.fill();
-    const n = N || 4;
-    const gap = 12, cs = (BOARD.s - gap * (n + 1)) / n;
+    const n = N || 4, gap = 12, cs = (BOARD.s - gap * (n + 1)) / n;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      c.fillStyle = 'rgba(255,255,255,.05)';
-      NKArcade.roundRect(c, BOARD.x + gap + x * (cs + gap), BOARD.y + gap + y * (cs + gap), cs, cs, 10); c.fill();
+      const px = BOARD.x + gap + x * (cs + gap), py = BOARD.y + gap + y * (cs + gap);
+      c.fillStyle = 'rgba(0,0,0,.28)'; NKArcade.roundRect(c, px, py, cs, cs, 12); c.fill();
+      c.fillStyle = 'rgba(255,255,255,.03)'; NKArcade.roundRect(c, px, py + cs * 0.55, cs, cs * 0.45, 12); c.fill();
     }
     if (grid) {
-      const k = animT > 0 ? 1 - animT / 0.12 : 1;
+      const k = animT > 0 ? 1 - animT / 0.11 : 1;
       const e = 1 - Math.pow(1 - k, 3);
       for (const t of tiles) {
         const a = cellPos(t.px, t.py), b = cellPos(t.x, t.y);
         const x = a.x + (b.x - a.x) * e, y = a.y + (b.y - a.y) * e;
-        let s = b.s * (0.3 + 0.7 * t.born) * (t.pop > 0 ? 1 + Math.sin((t.pop / 0.18) * Math.PI) * 0.12 : 1);
-        const [bg, fg] = tileCol(t.v);
-        c.save(); c.translate(x + b.s / 2, y + b.s / 2);
-        if (t.v >= 128) { c.shadowColor = bg; c.shadowBlur = 10 + Math.log2(t.v); }
-        c.fillStyle = bg; NKArcade.roundRect(c, -s / 2, -s / 2, s, s, 10); c.fill(); c.shadowBlur = 0;
-        if (tool === 'swap' && swapFirst && swapFirst.x === t.x && swapFirst.y === t.y) { c.strokeStyle = '#fbbf24'; c.lineWidth = 4; c.stroke(); c.lineWidth = 1; }
-        c.fillStyle = fg;
-        const digits = String(t.v).length;
-        c.font = `900 ${Math.min(s * 0.45, s * 1.6 / digits)}px system-ui`;
-        c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t.v, 0, 2);
-        c.restore();
+        const s = b.s * (0.3 + 0.7 * t.born) * (t.pop > 0 ? 1 + Math.sin((t.pop / 0.18) * Math.PI) * 0.12 : 1);
+        const cx = x + b.s / 2, cy = y + b.s / 2;
+        if (t.v >= 128) NKArcade.glow(c, cx, cy, b.s * 0.85, tileCol(t.v)[0], 0.25 + Math.min(0.3, Math.log2(t.v) * 0.02));
+        c.drawImage(tileSprite(t.v, b.s), cx - s / 2, cy - s / 2, s, s);
+        if (tool === 'swap' && swapFirst && swapFirst.x === t.x && swapFirst.y === t.y) { c.strokeStyle = '#fbbf24'; c.lineWidth = 4; NKArcade.roundRect(c, cx - s / 2, cy - s / 2, s, s, 12); c.stroke(); c.lineWidth = 1; }
       }
     }
-    // buttons
     for (const b of BTN) {
       const enabled = grid && (b.id === 'undo' ? undos > 0 : b.id === 'hammer' ? hammer > 0 : swap > 0);
       const active = tool === b.id;
-      c.fillStyle = active ? '#fbbf24' : enabled ? 'rgba(251,191,36,.15)' : 'rgba(255,255,255,.04)';
-      NKArcade.roundRect(c, b.x, b.y - 22, b.w, 42, 10); c.fill();
+      const bg = c.createLinearGradient(0, b.y - 22, 0, b.y + 20);
+      bg.addColorStop(0, active ? '#fde68a' : enabled ? '#78350f' : '#1e293b'); bg.addColorStop(1, active ? '#f59e0b' : enabled ? '#451a03' : '#0f172a');
+      c.fillStyle = bg; NKArcade.roundRect(c, b.x, b.y - 22, b.w, 42, 12); c.fill();
+      c.strokeStyle = enabled ? 'rgba(251,191,36,.5)' : 'rgba(255,255,255,.06)'; c.stroke();
       c.fillStyle = active ? '#1a1000' : enabled ? '#fde68a' : 'rgba(255,255,255,.3)';
       c.font = '800 14px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText(grid ? b.label() : b.id, b.x + b.w / 2, b.y);
     }
     P.draw(c); F.draw(c);
     if (grid && alive && stuckNoPowers()) {
-      c.fillStyle = 'rgba(5,8,13,.82)'; NKArcade.roundRect(c, BOARD.x + 30, BOARD.y + BOARD.s / 2 - 70, BOARD.s - 60, 140, 14); c.fill();
+      c.fillStyle = 'rgba(5,8,13,.85)'; NKArcade.roundRect(c, BOARD.x + 30, BOARD.y + BOARD.s / 2 - 70, BOARD.s - 60, 140, 14); c.fill();
       c.fillStyle = '#fff'; c.font = '900 22px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText('No moves left!', W / 2, BOARD.y + BOARD.s / 2 - 40);
       c.fillStyle = 'rgba(255,255,255,.65)'; c.font = '14px system-ui';

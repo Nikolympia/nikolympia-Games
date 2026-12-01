@@ -234,9 +234,9 @@
     // paddle
     const targetW = paddle.baseW * (effects.wide > 0 ? 1.6 : 1) * (effects.shrink > 0 ? 0.6 : 1);
     paddle.w += (targetW - paddle.w) * Math.min(1, dt * 10);
-    if (A.down('ArrowLeft', 'a')) { paddle.x -= 620 * dt; lastMouseX = null; }
-    if (A.down('ArrowRight', 'd')) { paddle.x += 620 * dt; lastMouseX = null; }
-    if (lastMouseX != null) paddle.x += (lastMouseX - paddle.x) * Math.min(1, dt * 25);
+    if (A.down('ArrowLeft', 'a')) { paddle.x -= 700 * dt; lastMouseX = null; }
+    if (A.down('ArrowRight', 'd')) { paddle.x += 700 * dt; lastMouseX = null; }
+    if (lastMouseX != null) paddle.x = lastMouseX;
     paddle.x = NKArcade.clamp(paddle.x, paddle.w / 2, W - paddle.w / 2);
     if (A.keys[' '] || A.keys.fire) fire();
     if (laserCD > 0) laserCD -= dt;
@@ -351,61 +351,118 @@
   }
 
   // ─── Render ───
-  const stars = Array.from({ length: 90 }, () => ({ x: Math.random() * W, y: Math.random() * H, s: Math.random() * 1.6 + 0.3 }));
+  function background(g, w, h) {
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, '#1a0b2e'); gr.addColorStop(0.5, '#0d0a1f'); gr.addColorStop(1, '#04050a');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    const r = NKArcade.rng(5);
+    for (let i = 0; i < 6; i++) {
+      const x = r() * w, y = r() * h * 0.8, rad = 120 + r() * 220;
+      const ng = g.createRadialGradient(x, y, 0, x, y, rad);
+      const col = ['244,114,182', '34,211,238', '167,139,250'][i % 3];
+      ng.addColorStop(0, `rgba(${col},.16)`); ng.addColorStop(1, `rgba(${col},0)`);
+      g.fillStyle = ng; g.fillRect(0, 0, w, h);
+    }
+    for (let i = 0; i < 220; i++) { const s = r() * 1.7 + 0.2; g.fillStyle = `rgba(255,255,255,${0.2 + r() * 0.7})`; g.fillRect(r() * w, r() * h, s, s); }
+    // perspective floor grid
+    g.strokeStyle = 'rgba(244,114,182,.12)'; g.lineWidth = 1;
+    for (let i = -20; i <= 20; i++) { g.beginPath(); g.moveTo(w / 2 + i * 12, h * 0.72); g.lineTo(w / 2 + i * 90, h); g.stroke(); }
+    for (let i = 0; i < 8; i++) { const y = h * 0.72 + Math.pow(i / 8, 2) * h * 0.28; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    // top rail
+    const rl = g.createLinearGradient(0, 30, 0, 42); rl.addColorStop(0, '#475569'); rl.addColorStop(1, '#0f172a');
+    g.fillStyle = rl; g.fillRect(0, 30, w, 10);
+    g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(0, 30, w, 1);
+    NKArcade.vignette(g, w, h, 0.5);
+  }
+  function brickSprite(b) {
+    const col = brickColor(b);
+    const key = 'br' + b.type + col + (b.type === 'tough' ? b.hp : '');
+    return NKArcade.sprite(key, BRICK_W, BRICK_H, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, NKArcade.shade(col.startsWith('hsl') ? '#ffffff' : col, 0)); // placeholder replaced below
+      g.fillStyle = col; NKArcade.roundRect(g, 0, 0, w, h, 4); g.fill();
+      const sh = g.createLinearGradient(0, 0, 0, h);
+      sh.addColorStop(0, 'rgba(255,255,255,.45)'); sh.addColorStop(0.45, 'rgba(255,255,255,.05)'); sh.addColorStop(0.55, 'rgba(0,0,0,.05)'); sh.addColorStop(1, 'rgba(0,0,0,.4)');
+      g.fillStyle = sh; NKArcade.roundRect(g, 0, 0, w, h, 4); g.fill();
+      g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1; NKArcade.roundRect(g, 0.5, 0.5, w - 1, h - 1, 4); g.stroke();
+      if (b.type === 'steel') {
+        g.fillStyle = 'rgba(255,255,255,.12)'; for (let i = -h; i < w; i += 8) { g.beginPath(); g.moveTo(i, h); g.lineTo(i + h, 0); g.lineTo(i + h + 3, 0); g.lineTo(i + 3, h); g.fill(); }
+        g.fillStyle = '#cbd5e1'; [[4, 4], [w - 6, 4], [4, h - 6], [w - 6, h - 6]].forEach(([x, y]) => { g.beginPath(); g.arc(x + 1, y + 1, 1.6, 0, 7); g.fill(); });
+      }
+      if (b.type === 'tnt') { g.fillStyle = '#fef3c7'; g.font = '900 11px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('TNT', w / 2, h / 2 + 1); g.fillStyle = '#000'; g.fillRect(w / 2 - 1, -1, 2, 4); }
+      if (b.type === 'gold') { const cg = g.createRadialGradient(w / 2 - 2, h / 2 - 2, 1, w / 2, h / 2, 7); cg.addColorStop(0, '#fff'); cg.addColorStop(1, '#b45309'); g.fillStyle = cg; g.beginPath(); g.arc(w / 2, h / 2, 6, 0, 7); g.fill(); }
+      if (b.type === 'tough' && b.hp < b.max) { g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(12, 2); g.lineTo(22, 10); g.lineTo(18, 15); g.lineTo(30, 20); g.moveTo(22, 10); g.lineTo(38, 6); if (b.hp < b.max - 1) { g.moveTo(44, 2); g.lineTo(48, 12); g.lineTo(56, 16); } g.stroke(); }
+    });
+  }
+  const paddleSprite = (w, col) => NKArcade.sprite('pad' + Math.round(w) + col, Math.round(w), 16, (g, pw, ph) => {
+    const gr = g.createLinearGradient(0, 0, 0, ph);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(0.25, col); gr.addColorStop(0.7, NKArcade.shade(col, -0.35)); gr.addColorStop(1, NKArcade.shade(col, -0.6));
+    g.fillStyle = gr; NKArcade.roundRect(g, 0, 0, pw, ph, 8); g.fill();
+    g.fillStyle = '#e2e8f0'; NKArcade.roundRect(g, 0, 0, 14, ph, 7); g.fill(); NKArcade.roundRect(g, pw - 14, 0, 14, ph, 7); g.fill();
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(14, 0, 2, ph); g.fillRect(pw - 16, 0, 2, ph);
+  });
+  const ballSprite = (fire) => NKArcade.sprite('ball' + fire, 20, 20, (g) => {
+    const gr = g.createRadialGradient(7, 7, 1, 10, 10, 10);
+    gr.addColorStop(0, '#fff'); gr.addColorStop(0.5, fire ? '#fdba74' : '#bae6fd'); gr.addColorStop(1, fire ? '#c2410c' : '#0369a1');
+    g.fillStyle = gr; g.beginPath(); g.arc(10, 10, 9.5, 0, 7); g.fill();
+  });
+  const trails = [];
   function render(c) {
-    const g = c.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#120818'); g.addColorStop(1, '#05070c');
-    c.fillStyle = g; c.fillRect(0, 0, W, H);
-    for (const s of stars) { c.fillStyle = `rgba(255,255,255,${0.2 + s.s * 0.2})`; c.fillRect(s.x, (s.y + performance.now() * 0.004 * s.s) % H, s.s, s.s); }
-    c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(0, 38, W, 2);
+    c.drawImage(A.layer('bg', background), 0, 0, W, H);
     if (!paddle) { NKArcade.glowText(c, 'SHATTER BREAK', W / 2, H / 2, 54, '#f472b6'); return; }
-
+    // brick shadows then bricks
+    c.fillStyle = 'rgba(0,0,0,.35)';
+    for (const b of bricks) c.fillRect(b.x + 4, b.y + 5, b.w, b.h);
     for (const b of bricks) {
-      const col = brickColor(b);
-      c.fillStyle = b.flash > 0 ? '#fff' : col;
-      if (b.flash > 0) b.flash -= 1 / 60;
-      NKArcade.roundRect(c, b.x, b.y, b.w, b.h, 4); c.fill();
-      c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(b.x + 3, b.y + 2, b.w - 6, 3);
-      if (b.type === 'steel') { c.strokeStyle = '#cbd5e1'; c.strokeRect(b.x + 3.5, b.y + 3.5, b.w - 7, b.h - 7); }
-      if (b.type === 'tnt') { c.fillStyle = '#fff'; c.font = '900 11px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('TNT', b.x + b.w / 2, b.y + b.h / 2 + 1); }
-      if (b.type === 'gold') { c.fillStyle = '#fff8'; c.beginPath(); c.arc(b.x + b.w / 2, b.y + b.h / 2, 5, 0, 7); c.fill(); }
-      if (b.type === 'tough' && b.hp < b.max) { c.strokeStyle = 'rgba(0,0,0,.5)'; c.beginPath(); c.moveTo(b.x + 15, b.y + 4); c.lineTo(b.x + 28, b.y + 14); c.lineTo(b.x + 40, b.y + 8); c.stroke(); }
+      c.drawImage(brickSprite(b), b.x, b.y, b.w, b.h);
+      if (b.flash > 0) { c.globalAlpha = Math.min(1, b.flash * 8); c.fillStyle = '#fff'; NKArcade.roundRect(c, b.x, b.y, b.w, b.h, 4); c.fill(); c.globalAlpha = 1; b.flash -= 1 / 60; }
+      if (b.type === 'gold' || b.type === 'tnt') NKArcade.glow(c, b.x + b.w / 2, b.y + b.h / 2, 30, b.type === 'gold' ? '#fbbf24' : '#ef4444', 0.18 + Math.sin(A.time * 4) * 0.06);
     }
     if (boss) {
       const bx = boss;
+      NKArcade.glow(c, bx.x, bx.y, 140, '#a78bfa', 0.4);
       c.save(); c.translate(bx.x, bx.y);
-      c.shadowColor = '#a78bfa'; c.shadowBlur = 30;
-      c.fillStyle = bx.hurt > 0 ? '#fff' : '#4c1d95';
-      NKArcade.roundRect(c, -bx.w / 2, -bx.h / 2, bx.w, bx.h, 14); c.fill();
-      c.shadowBlur = 0;
-      c.fillStyle = '#f472b6'; c.beginPath(); c.arc(0, 0, 14 + Math.sin(A.time * 8) * 3, 0, 7); c.fill();
-      c.fillStyle = '#0008'; c.fillRect(-bx.w / 2, -bx.h / 2 - 14, bx.w, 6);
-      c.fillStyle = '#f472b6'; c.fillRect(-bx.w / 2, -bx.h / 2 - 14, bx.w * Math.max(0, bx.hp / bx.max), 6);
+      const hg = c.createLinearGradient(0, -bx.h / 2, 0, bx.h / 2);
+      hg.addColorStop(0, bx.hurt > 0 ? '#fff' : '#7c3aed'); hg.addColorStop(1, '#1e1b4b');
+      c.fillStyle = hg; NKArcade.roundRect(c, -bx.w / 2, -bx.h / 2, bx.w, bx.h, 16); c.fill();
+      c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 2; c.stroke();
+      for (let i = -3; i <= 3; i++) { c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(i * 20 - 6, bx.h / 2 - 10, 12, 6); }
+      const eye = 14 + Math.sin(A.time * 8) * 3;
+      const eg = c.createRadialGradient(-3, -3, 1, 0, 0, eye); eg.addColorStop(0, '#fff'); eg.addColorStop(0.4, '#f472b6'); eg.addColorStop(1, '#831843');
+      c.fillStyle = eg; c.beginPath(); c.arc(0, 0, eye, 0, 7); c.fill();
+      const ang = Math.atan2(paddle.y - bx.y, paddle.x - bx.x);
+      c.fillStyle = '#1e1b4b'; c.beginPath(); c.arc(Math.cos(ang) * 6, Math.sin(ang) * 6, 5, 0, 7); c.fill();
+      c.fillStyle = '#000a'; NKArcade.roundRect(c, -bx.w / 2, -bx.h / 2 - 16, bx.w, 8, 4); c.fill();
+      const hpg = c.createLinearGradient(-bx.w / 2, 0, bx.w / 2, 0); hpg.addColorStop(0, '#f472b6'); hpg.addColorStop(1, '#a78bfa');
+      c.fillStyle = hpg; NKArcade.roundRect(c, -bx.w / 2, -bx.h / 2 - 16, bx.w * Math.max(0, bx.hp / bx.max), 8, 4); c.fill();
       c.restore();
     }
-    for (const s of bossShots) { c.fillStyle = '#f87171'; c.beginPath(); c.arc(s.x, s.y, 6, 0, 7); c.fill(); }
+    for (const s of bossShots) { NKArcade.glow(c, s.x, s.y, 18, '#f87171', 0.7); c.fillStyle = '#fff'; c.beginPath(); c.arc(s.x, s.y, 3.5, 0, 7); c.fill(); }
     for (const d of drops) {
       const p = PU[d.kind];
-      c.fillStyle = p.c; NKArcade.roundRect(c, d.x - 18, d.y - 9, 36, 18, 9); c.fill();
+      NKArcade.glow(c, d.x, d.y, 26, p.c, 0.35);
+      const cg = c.createLinearGradient(0, d.y - 9, 0, d.y + 9); cg.addColorStop(0, '#fff'); cg.addColorStop(0.3, p.c); cg.addColorStop(1, NKArcade.shade(p.c, -0.5));
+      c.fillStyle = cg; NKArcade.roundRect(c, d.x - 18, d.y - 9, 36, 18, 9); c.fill();
       c.fillStyle = '#fff'; c.font = '900 13px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(p.t, d.x, d.y + 1);
     }
-    c.fillStyle = '#f87171'; for (const l of lasers) c.fillRect(l.x - 1.5, l.y - 10, 3, 14);
+    for (const l of lasers) { NKArcade.glow(c, l.x, l.y, 14, '#f87171', 0.8); c.fillStyle = '#fee2e2'; c.fillRect(l.x - 1.5, l.y - 10, 3, 14); }
     // paddle
-    c.shadowColor = effects.laser > 0 ? '#f87171' : '#f472b6'; c.shadowBlur = 18;
-    c.fillStyle = effects.catch > 0 ? '#c084fc' : '#f472b6';
-    NKArcade.roundRect(c, paddle.x - paddle.w / 2, paddle.y - paddle.h / 2, paddle.w, paddle.h, 7); c.fill();
-    c.shadowBlur = 0;
-    if (effects.laser > 0) { c.fillStyle = '#f87171'; c.fillRect(paddle.x - paddle.w / 2 + 5, paddle.y - 14, 6, 8); c.fillRect(paddle.x + paddle.w / 2 - 11, paddle.y - 14, 6, 8); }
-    // balls
+    const pc = effects.catch > 0 ? '#c084fc' : effects.laser > 0 ? '#f87171' : '#f472b6';
+    NKArcade.glow(c, paddle.x, paddle.y, paddle.w * 0.8, pc, 0.25);
+    c.drawImage(paddleSprite(paddle.w, pc), paddle.x - paddle.w / 2, paddle.y - paddle.h / 2 - 1, paddle.w, 16);
+    if (effects.laser > 0) { c.fillStyle = '#94a3b8'; c.fillRect(paddle.x - paddle.w / 2 + 5, paddle.y - 15, 6, 9); c.fillRect(paddle.x + paddle.w / 2 - 11, paddle.y - 15, 6, 9); }
+    // balls + trails
+    for (const b of balls) if (!b.stuck) trails.push({ x: b.x, y: b.y, t: 0.25, fire: b.fire });
+    for (let i = trails.length - 1; i >= 0; i--) { const tr = trails[i]; tr.t -= 1 / 60; if (tr.t <= 0) { trails.splice(i, 1); continue; } c.globalAlpha = tr.t * 1.6; c.drawImage(glowSpriteFor(tr.fire), tr.x - 9, tr.y - 9, 18, 18); }
+    c.globalAlpha = 1;
+    if (trails.length > 300) trails.splice(0, trails.length - 300);
     for (const b of balls) {
-      c.shadowColor = b.fire ? '#fb923c' : '#22d3ee'; c.shadowBlur = 16;
-      c.fillStyle = b.fire ? '#fdba74' : '#e0f2fe';
-      c.beginPath(); c.arc(b.x, b.y, b.r, 0, 7); c.fill();
+      NKArcade.glow(c, b.x, b.y, 22, b.fire ? '#fb923c' : '#22d3ee', 0.55);
+      c.drawImage(ballSprite(!!b.fire), b.x - b.r - 1, b.y - b.r - 1, b.r * 2 + 2, b.r * 2 + 2);
       if (b.fire) P.emit(b.x, b.y, { n: 1, color: ['#fb923c', '#fde047'], speed: 30, life: 0.3 });
     }
-    c.shadowBlur = 0;
     if (balls.some((b) => b.stuck) && A.state === 'playing') {
-      c.fillStyle = 'rgba(255,255,255,.7)'; c.font = '700 14px system-ui'; c.textAlign = 'center';
+      c.fillStyle = 'rgba(255,255,255,.8)'; c.font = '700 14px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.fillText('Click / Space to launch', W / 2, H - 80);
     }
     P.draw(c); F.draw(c);
@@ -415,6 +472,7 @@
       c.globalAlpha = 1;
     }
   }
+  const glowSpriteFor = (fire) => NKArcade.glowSprite(fire ? '#fb923c' : '#38bdf8', 32);
 
   A.touchButtons([{ side: 'right', buttons: [{ key: 'fire', label: '⚡', cls: 'wide' }] }]);
   A.run(update, render);
