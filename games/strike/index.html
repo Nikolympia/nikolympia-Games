@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Nikolympia Strike — free 3D multiplayer shooter · Nikolympia Games</title>
-  <meta name="description" content="Free 3D browser shooter. Play Arsenal-style gun game or deathmatch with friends using a room code, or practice against bots. 12 weapons, desert town map, global leaderboard.">
+  <meta name="description" content="Free 3D browser shooter. Play Arsenal-style gun game or deathmatch with friends using a room code, or practice against bots. 12 weapons, 3 maps, Team Deathmatch, skins, global leaderboard.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
   <meta property="og:image" content="https://nikolympiagames.com/games/strike/cover.svg">
   <link rel="canonical" href="https://nikolympiagames.com/games/strike/">
@@ -15,7 +15,7 @@
     .hidden{display:none!important}
     .dim{color:rgba(241,245,249,.55)}
     button{font:inherit;color:inherit;cursor:pointer}
-    #loading{position:fixed;inset:0;display:grid;place-items:center;background:#0b0c0f;z-index:100;font-weight:800;letter-spacing:.2em;color:#f59e0b}
+    
 
     /* ── Menu ── */
     #menu,#lobby{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:2rem;background:linear-gradient(90deg,rgba(8,8,10,.88) 0%,rgba(8,8,10,.55) 55%,rgba(8,8,10,.15) 100%);overflow:auto}
@@ -66,7 +66,7 @@
     /* ── HUD ── */
     #hud{position:fixed;inset:0;z-index:5;pointer-events:none}
     #crosshair{--gap:8px;position:absolute;left:50%;top:50%;width:0;height:0}
-    #crosshair i{position:absolute;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.6)}
+    #crosshair i{position:absolute;background:var(--xc,#fff);box-shadow:0 0 0 1px rgba(0,0,0,.6)}
     #crosshair i:nth-child(1){width:2px;height:9px;left:-1px;top:calc(-9px - var(--gap))}
     #crosshair i:nth-child(2){width:2px;height:9px;left:-1px;top:var(--gap)}
     #crosshair i:nth-child(3){height:2px;width:9px;top:-1px;left:calc(-9px - var(--gap))}
@@ -134,60 +134,179 @@
     #end.won #end-title{color:#fbbf24}
     #end-next{text-align:center;color:rgba(255,255,255,.7)}
     #mobile-note{position:fixed;left:1rem;right:1rem;bottom:1rem;z-index:40}
+  
+    /* ── Loading ── */
+    #loading{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;justify-content:flex-end;padding:3rem clamp(1.5rem,6vw,5rem);background:radial-gradient(ellipse at 70% 30%,rgba(245,158,11,.18),transparent 55%),radial-gradient(ellipse at 20% 80%,rgba(239,68,68,.16),transparent 50%),linear-gradient(160deg,#0d0f14,#050608);transition:opacity .6s}
+    #loading.done{opacity:0;pointer-events:none}
+    #loading::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(255,255,255,.025) 0 1px,transparent 1px 80px),repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 80px);mask:linear-gradient(transparent,#000 40%,transparent)}
+    #loading .logo{font-size:clamp(3rem,9vw,7rem);position:relative}
+    .load-row{display:flex;justify-content:space-between;align-items:baseline;margin-top:2rem;position:relative}
+    #load-pct{font-size:2.6rem;font-weight:900;color:#f59e0b;font-variant-numeric:tabular-nums}
+    #load-file{font-size:.8rem;color:rgba(241,245,249,.5);letter-spacing:.06em}
+    .load-track{height:6px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;margin-top:.6rem;position:relative}
+    #load-bar{height:100%;width:0;background:linear-gradient(90deg,#f59e0b,#ef4444);box-shadow:0 0 20px #f59e0b;transition:width .25s}
+    #load-tip{margin-top:1.4rem;color:rgba(241,245,249,.75);font-size:.95rem;position:relative;min-height:1.4em}
+    #load-tip::before{content:'TIP';font-size:.7rem;font-weight:900;letter-spacing:.15em;color:#140800;background:#f59e0b;border-radius:4px;padding:.1rem .35rem;margin-right:.6rem;vertical-align:middle}
+
+    /* ── Menu v2 ── */
+    .topbar{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+    .tabs{display:flex;gap:.3rem;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:.25rem}
+    .tabs button{background:none;border:0;border-radius:9px;padding:.5rem .95rem;font-weight:800;font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;color:rgba(241,245,249,.65)}
+    .tabs button.active{background:linear-gradient(90deg,#f59e0b,#ef4444);color:#140800}
+    .pcard{margin-left:auto;display:flex;gap:.5rem;align-items:center}
+    .chip{background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.12);border-radius:99px;padding:.35rem .8rem;font-weight:800;font-size:.85rem}
+    .chip.gold{color:#fbbf24}
+    .seg3{grid-template-columns:repeat(3,1fr)}
+    #map-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}
+    @media (max-width:700px){#map-cards{grid-template-columns:1fr 1fr}}
+    .map-card{position:relative;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:0 0 .5rem;text-align:left;overflow:hidden;transition:transform .12s,border-color .12s}
+    .map-card:hover{transform:translateY(-2px)}
+    .map-card.active{border-color:var(--mc);box-shadow:0 0 0 1px var(--mc),0 8px 24px rgba(0,0,0,.4)}
+    .map-card b{display:block;padding:.4rem .6rem 0;font-size:.9rem}
+    .map-card small{display:block;padding:0 .6rem;color:rgba(241,245,249,.55);font-size:.7rem;line-height:1.3}
+    .mc-thumb{display:block;height:56px;background-size:cover;background-position:center}
+    .mc-dust{background-image:linear-gradient(180deg,transparent,rgba(0,0,0,.5)),url(assets/sky/day_bg.jpg)}
+    .mc-harbor{background-image:linear-gradient(180deg,transparent,rgba(0,0,0,.5)),url(assets/sky/night_bg.jpg)}
+    .mc-frost{background-image:linear-gradient(180deg,transparent,rgba(0,0,0,.5)),url(assets/sky/snow_bg.jpg)}
+    .mc-random{background:conic-gradient(from 45deg,#f59e0b,#ef4444,#a78bfa,#60a5fa,#f59e0b);opacity:.75}
+    .tab-pane{display:flex;flex-direction:column;gap:1rem}
+    .locker{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:1rem;width:min(1100px,100%)}
+    @media (max-width:860px){.locker{grid-template-columns:1fr}}
+    #locker-canvas{width:100%;height:min(62vh,520px);display:block;border-radius:16px;background:radial-gradient(ellipse at 50% 35%,rgba(245,158,11,.22),rgba(14,16,20,.85) 65%);border:1px solid rgba(255,255,255,.1);cursor:grab}
+    .lk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:.45rem;max-height:30vh;overflow:auto;padding-right:.2rem}
+    .lk-item{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:.45rem;text-align:left;display:flex;flex-direction:column;gap:.2rem}
+    .lk-item b{font-size:.8rem}.lk-item small{font-size:.68rem;color:#fbbf24;font-weight:700}
+    .lk-item.own small{color:rgba(241,245,249,.6)}
+    .lk-item.eq{border-color:#22c55e;background:rgba(34,197,94,.12)}.lk-item.eq small{color:#22c55e}
+    .lk-sw{display:block;height:42px;border-radius:7px;background-size:cover;border:1px solid rgba(255,255,255,.15)}
+    #stats-body{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5rem}
+    .stat{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:.7rem .9rem}
+    .stat span{display:block;font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;color:rgba(241,245,249,.5);font-weight:700}
+    .stat b{font-size:1.7rem;font-weight:900}
+    .lm{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:.5rem;font-weight:700}
+    .lm.active{border-color:#f59e0b;background:rgba(245,158,11,.14)}
+    #lobby-maps{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem}
+    input[type=color]{width:100%;height:28px;border:0;background:none;padding:0}
+
+    /* ── HUD v2 ── */
+    #minimap{position:absolute;left:1.2rem;top:1.2rem;width:170px;height:170px;border-radius:14px;border:1px solid rgba(255,255,255,.15);box-shadow:0 6px 20px rgba(0,0,0,.4)}
+    #team-score{position:absolute;left:50%;top:4.6rem;transform:translateX(-50%);display:flex;gap:.4rem;font-weight:900;font-size:1.3rem}
+    #team-score span{min-width:3.2rem;text-align:center;border-radius:8px;padding:.15rem .5rem}
+    #ts-red{background:rgba(220,38,38,.8)}#ts-blue{background:rgba(37,99,235,.8)}
+    #nades{font-size:.8rem;font-weight:800;margin-top:.25rem;color:rgba(255,255,255,.85)}
+    #fps{position:fixed;right:.6rem;bottom:.4rem;z-index:50;font:700 .72rem ui-monospace,monospace;color:#86efac;background:rgba(0,0,0,.5);padding:.1rem .4rem;border-radius:5px;pointer-events:none}
+    #streak{position:absolute;left:50%;top:24%;transform:translateX(-50%);font-weight:900;font-size:2.4rem;letter-spacing:.08em;color:#fff;text-shadow:0 0 18px rgba(239,68,68,.9),0 3px 0 #7f1d1d;opacity:0;white-space:nowrap}
+    #streak.gold{color:#fde68a;text-shadow:0 0 22px rgba(245,158,11,.95),0 3px 0 #78350f}
+    #streak.show{animation:streak 2.2s ease-out}
+    @keyframes streak{0%{opacity:0;transform:translateX(-50%) scale(2.2)}12%{opacity:1;transform:translateX(-50%) scale(1)}80%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-14px)}}
+    #round-banner{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);text-align:center;font-weight:900;font-size:3rem;text-transform:uppercase;letter-spacing:.08em;opacity:0;text-shadow:0 4px 24px rgba(0,0,0,.8)}
+    #round-banner small{display:block;font-size:1rem;letter-spacing:.35em;color:#f59e0b}
+    #round-banner.show{animation:banner 3s ease-out}
+    @keyframes banner{0%{opacity:0;letter-spacing:.5em}15%{opacity:1;letter-spacing:.08em}75%{opacity:1}100%{opacity:0}}
+    #killer-name{display:block;font-size:.85rem;color:#fca5a5;margin-top:.2rem}
+    .sb-team{display:flex;justify-content:space-between;font-weight:900;padding:.4rem .6rem;border-radius:8px;margin-top:.5rem}
+    .sb-team.red{background:rgba(220,38,38,.35)}.sb-team.blue{background:rgba(37,99,235,.35)}
+    #end-rewards{display:grid;grid-template-columns:repeat(6,1fr);gap:.4rem}
+    @media (max-width:600px){#end-rewards{grid-template-columns:repeat(3,1fr)}}
+    #end-rewards div{background:rgba(255,255,255,.05);border-radius:10px;padding:.45rem;text-align:center}
+    #end-rewards span{display:block;font-size:.65rem;text-transform:uppercase;letter-spacing:.08em;color:rgba(255,255,255,.55)}
+    #end-rewards b{font-size:1.2rem}
+    #end-rewards .gold b{color:#fbbf24}#end-rewards .xp b{color:#a78bfa}
+    #end[data-team=red] #end-title{color:#f87171}#end[data-team=blue] #end-title{color:#60a5fa}
+    #menu{align-items:flex-start;padding-top:4rem}
+    .credits{font-size:.7rem;color:rgba(241,245,249,.4)}
+    .credits a{color:inherit}
   </style>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6748990540318826" crossorigin="anonymous"></script>
 </head>
 <body>
   <canvas id="game"></canvas>
-  <div id="loading">LOADING MAP…</div>
+  <div id="loading">
+    <h1 class="logo">Nikolympia<span>Strike</span></h1>
+    <div class="load-row"><span id="load-file">Starting…</span><span id="load-pct">0%</span></div>
+    <div class="load-track"><div id="load-bar"></div></div>
+    <p id="load-tip"></p>
+  </div>
   <a class="back" href="../../index.html">&#8592; Hub</a>
 
   <!-- Main menu -->
   <section id="menu">
-    <div class="menu-wrap">
-      <div>
-        <h1 class="logo">Nikolympia<span>Strike</span></h1>
-        <p class="tag">3D arena shooter in your browser. Climb the <b>Arsenal</b> weapon ladder or go all-out in <b>Deathmatch</b> — with friends online or against bots.</p>
-        <div class="panel">
-          <span class="label">Your name</span>
-          <input type="text" id="name" maxlength="16" placeholder="Player">
-          <span class="label">Mode</span>
-          <div class="seg">
-            <button data-mode="arsenal"><b>Arsenal</b><small>Gun game: every kill = next weapon. Knife kill wins.</small></button>
-            <button data-mode="dm"><b>Deathmatch</b><small>Free-for-all. First to 25 kills. Pick your gun.</small></button>
+    <div style="width:min(1100px,100%)">
+      <div class="topbar">
+        <h1 class="logo" style="font-size:clamp(1.8rem,4vw,2.8rem)">Nikolympia<span>Strike</span></h1>
+        <nav class="tabs"><button data-tab="play" class="active">Play</button><button data-tab="locker">Locker</button><button data-tab="stats">Stats</button><button data-tab="settings">Settings</button></nav>
+        <div class="pcard"><span class="chip" id="pc-level">LV 1</span><span class="chip gold">🪙 <span id="pc-coins">0</span></span></div>
+      </div>
+
+      <div id="tab-play" class="tab-pane">
+        <div class="menu-wrap">
+          <div class="panel">
+            <span class="label">Your name</span>
+            <input type="text" id="name" maxlength="16" placeholder="Player">
+            <span class="label">Mode</span>
+            <div class="seg seg3">
+              <button data-mode="arsenal"><b>Arsenal</b><small>Every kill = next gun. Knife kill wins.</small></button>
+              <button data-mode="dm"><b>Free-for-all</b><small>First to 25 kills. Pick your gun.</small></button>
+              <button data-mode="tdm"><b>Team DM</b><small>Red vs Blue. First team to 40.</small></button>
+            </div>
+            <span class="label">Map</span>
+            <div id="map-cards"></div>
+            <div class="setting"><span>Bots</span><input type="range" id="bots" min="0" max="9" step="1"><output id="bots-out"></output></div>
+            <div class="setting"><span>Bot skill</span><select id="diff"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select><span></span></div>
+            <button class="btn btn-main" id="btn-practice">&#9654; Play vs bots</button>
+            <div class="grid2">
+              <button class="btn" id="btn-create">&#127760; Create online room</button>
+              <div class="row" style="flex-wrap:nowrap"><input type="text" id="join-code" maxlength="5" placeholder="CODE" style="text-transform:uppercase;letter-spacing:.2em;font-weight:800"><button class="btn btn-sm" id="btn-join">Join</button></div>
+            </div>
+            <p id="menu-err" class="err hidden"></p>
+            <details>
+              <summary>Test on one computer</summary>
+              <p class="dim" style="font-size:.82rem;margin:.4rem 0">Creates a room that only works between tabs of this browser — handy to try multiplayer alone.</p>
+              <div class="grid2"><button class="btn btn-sm" id="btn-local">Create local room</button><button class="btn btn-sm" id="btn-join-local">Join local room (code above)</button></div>
+            </details>
           </div>
-          <div class="setting"><span>Bots</span><input type="range" id="bots" min="0" max="9" step="1"><output id="bots-out"></output></div>
-          <div class="setting"><span>Bot skill</span><select id="diff"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select><span></span></div>
-          <button class="btn btn-main" id="btn-practice">&#9654; Practice vs bots</button>
-          <div class="grid2">
-            <button class="btn" id="btn-create">&#127760; Create online room</button>
-            <div class="row" style="flex-wrap:nowrap"><input type="text" id="join-code" maxlength="5" placeholder="CODE" style="text-transform:uppercase;letter-spacing:.2em;font-weight:800"><button class="btn btn-sm" id="btn-join">Join</button></div>
+          <div style="display:flex;flex-direction:column;gap:1rem">
+            <div class="panel">
+              <span class="label">&#127942; Top players</span>
+              <div id="menu-lb"><p class="dim">Loading…</p></div>
+            </div>
+            <div class="panel keys">
+              <span class="label">Controls</span>
+              <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Space</kbd> jump · <kbd>Ctrl</kbd>/<kbd>C</kbd> crouch · <kbd>Shift</kbd> sprint</div>
+              <div><b>Mouse</b> aim · <b>Left</b> shoot · <b>Right</b> aim / scope · <kbd>R</kbd> reload · <kbd>G</kbd> grenade</div>
+              <div><kbd>V</kbd>/<kbd>Q</kbd> quick knife · <kbd>Tab</kbd> scoreboard · <kbd>1</kbd>–<kbd>6</kbd> weapons (FFA/TDM) · <kbd>Esc</kbd> menu</div>
+            </div>
           </div>
-          <p id="menu-err" class="err hidden"></p>
-          <details>
-            <summary>Test on one computer</summary>
-            <p class="dim" style="font-size:.82rem;margin:.4rem 0">Creates a room that only works between tabs of this browser — handy to try multiplayer alone.</p>
-            <div class="grid2"><button class="btn btn-sm" id="btn-local">Create local room</button><button class="btn btn-sm" id="btn-join-local">Join local room (code above)</button></div>
-          </details>
         </div>
       </div>
-      <div style="display:flex;flex-direction:column;gap:1rem">
-        <div class="panel">
-          <span class="label">&#127942; Top players</span>
-          <div id="menu-lb"><p class="dim">Loading…</p></div>
+
+      <div id="tab-locker" class="tab-pane hidden">
+        <div class="locker">
+          <canvas id="locker-canvas"></canvas>
+          <div class="panel">
+            <div class="row" style="justify-content:space-between;align-items:center"><span class="label">Outfits</span><span class="chip gold">🪙 <span id="locker-coins">0</span></span></div>
+            <div class="lk-grid" id="outfit-grid"></div>
+            <span class="label">Weapon skins</span>
+            <div class="lk-grid" id="skin-grid"></div>
+            <p class="dim" style="font-size:.78rem">Earn coins in every match: kills, headshots and wins. Drag the soldier to rotate.</p>
+          </div>
         </div>
-        <div class="panel">
+      </div>
+
+      <div id="tab-stats" class="tab-pane hidden">
+        <div class="panel"><span class="label">Career</span><div id="stats-body"></div></div>
+      </div>
+
+      <div id="tab-settings" class="tab-pane hidden">
+        <div class="panel" style="max-width:560px">
           <span class="label">Settings</span>
           <div class="setting"><span>Sensitivity</span><input type="range" class="set-sens" min="0.2" max="3" step="0.05"><output></output></div>
           <div class="setting"><span>Field of view</span><input type="range" class="set-fov" min="65" max="105" step="1"><output></output></div>
           <div class="setting"><span>Volume</span><input type="range" class="set-vol" min="0" max="1" step="0.05"><output></output></div>
           <div class="setting"><span>Graphics</span><select class="set-quality"><option value="high">High</option><option value="medium">Medium</option><option value="low">Low (no shadows)</option></select><output></output></div>
-        </div>
-        <div class="panel keys">
-          <span class="label">Controls</span>
-          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move · <kbd>Space</kbd> jump · <kbd>Ctrl</kbd>/<kbd>C</kbd> crouch · <kbd>Shift</kbd> walk</div>
-          <div><b>Mouse</b> aim · <b>Left click</b> shoot · <b>Right click</b> aim / scope · <kbd>R</kbd> reload</div>
-          <div><kbd>V</kbd>/<kbd>Q</kbd> quick knife · <kbd>Tab</kbd> scoreboard · <kbd>1</kbd>–<kbd>6</kbd> weapons (Deathmatch) · <kbd>Esc</kbd> menu</div>
+          <div class="setting"><span>Crosshair</span><input type="color" class="set-xhair"><output></output></div>
+          <div class="setting"><span>Show FPS</span><input type="checkbox" id="set-fps" style="justify-self:start;accent-color:#f59e0b"><span></span></div>
+          <p class="credits">Textures: <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0). Soldier model: Mixamo / three.js examples. Engine: three.js.</p>
         </div>
       </div>
     </div>
@@ -195,16 +314,18 @@
 
   <!-- Lobby -->
   <section id="lobby" class="hidden">
-    <div class="panel" style="width:min(520px,100%)">
+    <div class="panel" style="width:min(540px,100%)">
       <span class="label">Room code</span>
       <div class="code" id="lobby-code">-----</div>
       <p class="dim" id="lobby-kind" style="font-size:.85rem"></p>
       <div class="row" style="flex-wrap:nowrap;align-items:center"><div class="link" id="lobby-link" style="flex:1"></div><button class="btn btn-sm" id="btn-copy">Copy</button></div>
+      <p class="dim" id="lobby-info" style="font-weight:700"></p>
       <span class="label">Players (<span id="lobby-count">1</span>)</span>
       <ul id="lobby-players"></ul>
       <div id="lobby-host-opts" class="panel" style="background:rgba(255,255,255,.03)">
         <span class="label">Match settings (host)</span>
-        <div class="seg"><button data-lmode="arsenal"><b>Arsenal</b></button><button data-lmode="dm"><b>Deathmatch</b></button></div>
+        <div class="seg seg3"><button data-lmode="arsenal"><b>Arsenal</b></button><button data-lmode="dm"><b>FFA</b></button><button data-lmode="tdm"><b>Team DM</b></button></div>
+        <div id="lobby-maps"></div>
         <div class="setting"><span>Bots</span><input type="range" id="lobby-bots" min="0" max="8" step="1"><output id="lobby-bots-out"></output></div>
       </div>
       <button class="btn btn-main" id="btn-start">&#9654; Start match</button>
@@ -220,15 +341,20 @@
     <div id="dmgdirs"></div>
     <div id="crosshair"><i></i><i></i><i></i><i></i><i></i></div>
     <div id="hitmarker"></div>
+    <canvas id="minimap" width="200" height="200"></canvas>
     <div class="hud-box" id="hud-top"><div id="timer">0:00</div><div id="leader"></div></div>
+    <div id="team-score" class="hidden"><span id="ts-red">0</span><span id="ts-blue">0</span></div>
     <div id="killfeed"></div>
     <div class="hud-box" id="hud-hp"><div class="label">Health</div><div class="num" id="hp">100</div><div class="bar"><div id="hp-bar"></div></div></div>
-    <div class="hud-box" id="hud-ammo"><div id="wname">—</div><div id="ammo">30</div><div id="wlevel"></div><div id="ladder"></div></div>
+    <div class="hud-box" id="hud-ammo"><div id="wname">—</div><div id="ammo">30</div><div id="nades"></div><div id="wlevel"></div><div id="ladder"></div></div>
     <div id="wlevel-pop"></div>
-    <div id="respawn" class="hidden">ELIMINATED<small>Respawning in <span id="respawn-t">3</span>s</small></div>
+    <div id="streak"></div>
+    <div id="round-banner"></div>
+    <div id="respawn" class="hidden">ELIMINATED<small>Respawning in <span id="respawn-t">3</span>s</small><span id="killer-name"></span></div>
     <div id="prot" class="hidden">SPAWN PROTECTION</div>
   </section>
   <div id="toasts"></div>
+  <div id="fps" class="hidden"></div>
 
   <div id="scoreboard" class="panel hidden"><span class="label">Scoreboard</span><div id="sb-body"></div></div>
 
@@ -247,6 +373,7 @@
   <section id="end" class="overlay hidden">
     <div class="panel">
       <div id="end-title">Match over</div>
+      <div id="end-rewards"></div>
       <div id="end-board"></div>
       <p id="end-next"></p>
     </div>
@@ -258,6 +385,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
   <script src="../../firebase-config.js"></script>
+  <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
   <script type="module" src="game.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 // Procedural PBR-ish textures (color + bump) generated on canvas — no image downloads needed.
-import * as THREE from './lib/three.module.min.js';
+import * as THREE from 'three';
 
 const SIZE = 512;
 let seed = 1;
