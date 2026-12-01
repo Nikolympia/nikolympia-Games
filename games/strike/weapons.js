@@ -1,5 +1,8 @@
 // Weapon stats + procedural 3D gun models (first-person viewmodel and third-person).
-import * as THREE from './lib/three.module.min.js';
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from './lib/addons/RoundedBoxGeometry.js';
+import { skinMaterial } from './skins.js';
+import { texSet } from './assets.js';
 
 export const WEAPONS = {
   ar:      { name: 'Vandal AR',     model: 'rifle',   auto: true,  rpm: 600, dmg: 30, hs: 3,   mag: 30, reload: 2.3, spread: 0.0035, moveSpread: 0.035, recoil: 0.014, range: 120, speed: 5.6 },
@@ -13,6 +16,7 @@ export const WEAPONS = {
   revolver:{ name: 'Revolver',      model: 'revolver',auto: false, rpm: 150, dmg: 58, hs: 2.5, mag: 6, reload: 2.6, spread: 0.004, moveSpread: 0.04, recoil: 0.04, range: 90, speed: 6.2 },
   deagle:  { name: 'Desert Eagle',  model: 'pistol2', auto: false, rpm: 220, dmg: 52, hs: 2.4, mag: 7, reload: 2.0, spread: 0.006, moveSpread: 0.05, recoil: 0.045, range: 90, speed: 6.2 },
   pistol:  { name: 'Sidearm',       model: 'pistol',  auto: false, rpm: 420, dmg: 24, hs: 3, mag: 15, reload: 1.6, spread: 0.005, moveSpread: 0.02, recoil: 0.018, range: 70, speed: 6.4 },
+  grenade: { name: 'Frag Grenade', model: 'knife', melee: true, rpm: 1, dmg: 0, hs: 1, mag: 1, reload: 0, spread: 0, moveSpread: 0, recoil: 0, range: 0, speed: 6, hidden: true },
   knife:   { name: 'Golden Knife',  model: 'knife',   melee: true, rpm: 110, dmg: 55, hs: 1, mag: Infinity, reload: 0, spread: 0, moveSpread: 0, recoil: 0, range: 2.4, speed: 7.0 },
 };
 
@@ -24,19 +28,27 @@ export const DM_LOADOUT = ['ar', 'smg', 'shotgun', 'sniper', 'deagle', 'knife'];
 const M = {};
 function mats() {
   if (M.gun) return M;
-  M.gun = new THREE.MeshStandardMaterial({ color: 0x4a5058, metalness: 0.7, roughness: 0.35 });
+  let rust = null, wood = null;
+  try { rust = texSet('rust'); wood = texSet('wood'); } catch {}
+  M.gun = new THREE.MeshStandardMaterial({ color: 0x4a5058, metalness: 0.75, roughness: 0.38, normalMap: rust ? rust.n : null, normalScale: new THREE.Vector2(0.25, 0.25) });
   M.dark = new THREE.MeshStandardMaterial({ color: 0x2b2f35, metalness: 0.55, roughness: 0.45 });
   M.poly = new THREE.MeshStandardMaterial({ color: 0x55594d, metalness: 0.1, roughness: 0.7 });
   M.tan = new THREE.MeshStandardMaterial({ color: 0x9c8462, metalness: 0.1, roughness: 0.75 });
-  M.wood = new THREE.MeshStandardMaterial({ color: 0x7a4a26, metalness: 0.05, roughness: 0.6 });
+  M.wood = new THREE.MeshStandardMaterial({ color: 0x9a6a46, metalness: 0.05, roughness: 0.55, map: wood ? wood.c : null, normalMap: wood ? wood.n : null });
   M.steel = new THREE.MeshStandardMaterial({ color: 0xb8bec6, metalness: 0.95, roughness: 0.22 });
   M.gold = new THREE.MeshStandardMaterial({ color: 0xf2c14e, metalness: 1, roughness: 0.25, emissive: 0x3a2800 });
   M.glass = new THREE.MeshStandardMaterial({ color: 0x2b6cb0, metalness: 0.9, roughness: 0.05, emissive: 0x0a1a33 });
   M.green = new THREE.MeshStandardMaterial({ color: 0x4a5a3a, metalness: 0.15, roughness: 0.7 });
   return M;
 }
+const _geo = new Map();
+function rbox(w, h, d) {
+  const k = w.toFixed(3) + ',' + h.toFixed(3) + ',' + d.toFixed(3);
+  if (!_geo.has(k)) _geo.set(k, new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) * 0.28));
+  return _geo.get(k);
+}
 function box(g, w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  const mesh = new THREE.Mesh(rbox(w, h, d), m);
   mesh.position.set(x, y, z); mesh.rotation.set(rx, ry, rz); mesh.castShadow = true; g.add(mesh); return mesh;
 }
 function cyl(g, r, len, m, x, y, z, seg = 12, rx = Math.PI / 2) {
@@ -45,8 +57,10 @@ function cyl(g, r, len, m, x, y, z, seg = 12, rx = Math.PI / 2) {
 }
 
 /** Builds a gun pointing down -Z. Returns { group, muzzle(Object3D), mag(Mesh|null) }. */
-export function buildGun(model) {
-  const m = mats();
+export function buildGun(model, skin) {
+  const base = mats();
+  const sk = skinMaterial(skin);
+  const m = sk ? Object.assign({}, base, { gun: sk, poly: sk, tan: sk, wood: sk, green: sk, gold: model === 'knife' ? sk : base.gold }) : base;
   const g = new THREE.Group();
   const muzzle = new THREE.Object3D();
   let mag = null;
@@ -131,11 +145,25 @@ export function buildGun(model) {
 /** Arms (sleeves + gloves) attached to the viewmodel. */
 export function buildArms(color = 0x2e4057) {
   const g = new THREE.Group();
-  const sleeve = new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
-  const glove = new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.7 });
-  const r = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.42), sleeve); r.position.set(0.05, -0.13, 0.26); r.rotation.x = 0.35; g.add(r);
-  const rh = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.08, 0.1), glove); rh.position.set(0.0, -0.1, 0.08); g.add(rh);
-  const l = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.46), sleeve); l.position.set(-0.13, -0.12, -0.05); l.rotation.set(0.25, -0.55, 0); g.add(l);
-  const lh = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.08, 0.1), glove); lh.position.set(-0.03, -0.06, -0.3); g.add(lh);
+  let fab = null; try { fab = texSet('plaster'); } catch {}
+  const sleeve = new THREE.MeshStandardMaterial({ color, roughness: 0.92, normalMap: fab ? fab.n : null, normalScale: new THREE.Vector2(0.6, 0.6) });
+  const cuffM = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.6), roughness: 0.85 });
+  const glove = new THREE.MeshStandardMaterial({ color: 0x1d1f22, roughness: 0.55, metalness: 0.05 });
+  const pad = new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.4 });
+  function arm(len, sx, sy, sz, rx, ry, hx, hy, hz) {
+    const a = new THREE.Group();
+    const sl = new THREE.Mesh(new THREE.CapsuleGeometry(0.048, len, 4, 12), sleeve); sl.rotation.x = Math.PI / 2; sl.scale.set(1, 1, 0.9); a.add(sl);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.052, 0.05, 14), cuffM); cuff.rotation.x = Math.PI / 2; cuff.position.z = -len / 2 - 0.01; a.add(cuff);
+    a.position.set(sx, sy, sz); a.rotation.set(rx, ry, 0);
+    const h = new THREE.Group();
+    const palm = new THREE.Mesh(new RoundedBoxGeometry(0.075, 0.085, 0.1, 2, 0.022), glove); h.add(palm);
+    const kn = new THREE.Mesh(new RoundedBoxGeometry(0.078, 0.03, 0.04, 2, 0.01), pad); kn.position.set(0, 0.03, -0.035); h.add(kn);
+    const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.04, 3, 8), glove); th.position.set(-0.04, 0.01, -0.03); th.rotation.x = Math.PI / 2.4; h.add(th);
+    h.position.set(hx, hy, hz);
+    return [a, h];
+  }
+  const [r, rh] = arm(0.36, 0.05, -0.13, 0.26, 0.35, 0, 0.0, -0.1, 0.08);
+  const [l, lh] = arm(0.4, -0.13, -0.12, -0.05, 0.25, -0.55, -0.03, -0.06, -0.3);
+  g.add(r, rh, l, lh);
   return g;
 }

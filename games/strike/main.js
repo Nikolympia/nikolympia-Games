@@ -1,12 +1,15 @@
 // Nikolympia Strike — 3D multiplayer arena shooter (Arsenal gun-game + Deathmatch).
-import * as THREE from './lib/three.module.min.js';
-import { buildMap, rayBoxes, buildNav } from './map.js';
+import * as THREE from 'three';
+import { buildMap, rayBoxes, buildNav } from './maps.js';
 import { WEAPONS, ARSENAL, DM_LOADOUT, buildGun, buildArms } from './weapons.js';
 import { createNet, makeId, makeRoomCode } from './net.js';
+import { initAssets, store } from './assets.js';
+import { makeSoldier, updateSoldier, applyOutfit, disposeSoldier } from './characters.js';
+import { profile, outfitById, OUTFITS } from './skins.js';
 
-export const hooks = { localShot: null };
+export const hooks = { localShot: null, grenade: null };
 // ═══ Settings ═══════════════════════════════════════════════════════════════
-const S = Object.assign({ sens: 1, fov: 80, vol: 0.7, quality: 'high', bots: 5, mode: 'arsenal', diff: 'normal' }, (() => { try { return JSON.parse(localStorage.getItem('nk_strike_settings') || '{}'); } catch { return {}; } })());
+const S = Object.assign({ sens: 1, fov: 80, vol: 0.7, quality: 'high', bots: 5, mode: 'arsenal', diff: 'normal', map: 'dust', xhair: '#ffffff', showFps: false }, (() => { try { return JSON.parse(localStorage.getItem('nk_strike_settings') || '{}'); } catch { return {}; } })());
 const saveSettings = () => { try { localStorage.setItem('nk_strike_settings', JSON.stringify(S)); } catch {} };
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15,60 +18,73 @@ function setName(n) { try { localStorage.setItem('nk_player_name', JSON.stringif
 
 // ═══ Renderer / scene ═══════════════════════════════════════════════════════
 const canvas = $('#game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, S.quality === 'high' ? 1.5 : 1));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: S.quality !== 'low', powerPreference: 'high-performance' });
+let renderScale = S.quality === 'high' ? Math.min(window.devicePixelRatio, 1.5) : S.quality === 'medium' ? 1 : 0.8;
+renderer.setPixelRatio(renderScale);
 renderer.shadowMap.enabled = S.quality !== 'low';
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.autoClear = false;
+initAssets(renderer);
 
 const scene = new THREE.Scene();
-const FOG = new THREE.Color(0xe8d2b0);
-scene.fog = new THREE.Fog(FOG, 70, 260);
-const camera = new THREE.PerspectiveCamera(S.fov, 1, 0.05, 600);
+scene.fog = new THREE.Fog(0xd9c7a8, 80, 280);
+const camera = new THREE.PerspectiveCamera(S.fov, 1, 0.05, 900);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
-
-// sky dome
-{
-  const g = new THREE.SphereGeometry(450, 32, 16);
-  const m = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sunDir: { value: new THREE.Vector3(-0.45, 0.55, -0.7).normalize() } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `varying vec3 vP; uniform vec3 sunDir;
-      void main(){
-        float h = max(vP.y, -0.1);
-        vec3 zen = vec3(0.24,0.47,0.78), hor = vec3(0.93,0.82,0.66), grd = vec3(0.78,0.66,0.5);
-        vec3 c = mix(hor, zen, pow(clamp(h,0.0,1.0), 0.55));
-        if (vP.y < 0.0) c = mix(hor, grd, clamp(-vP.y*6.0,0.0,1.0));
-        float s = max(dot(vP, sunDir), 0.0);
-        c += vec3(1.0,0.85,0.6) * pow(s, 400.0) * 3.0 + vec3(1.0,0.7,0.4) * pow(s, 8.0) * 0.35;
-        // soft clouds
-        float cl = sin(vP.x*9.0+vP.z*3.0)*sin(vP.z*7.0-vP.x*2.0) * 0.5 + 0.5;
-        c = mix(c, vec3(1.0,0.97,0.93), smoothstep(0.75,1.0,cl) * smoothstep(0.05,0.35,h) * 0.35);
-        gl_FragColor = vec4(c, 1.0);
-      }`,
-  });
-  scene.add(new THREE.Mesh(g, m));
-}
-const hemi = new THREE.HemisphereLight(0xcfe2ff, 0xb08f62, 0.9);
+const hemi = new THREE.HemisphereLight(0xcfe2ff, 0xb08f62, 0.6);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffecd0, 2.6);
-sun.position.set(-30, 50, -45);
-sun.castShadow = true;
-sun.shadow.mapSize.set(S.quality === 'high' ? 4096 : 2048, S.quality === 'high' ? 4096 : 2048);
-Object.assign(sun.shadow.camera, { left: -58, right: 58, top: 58, bottom: -58, near: 1, far: 160 });
+sun.castShadow = S.quality !== 'low';
+const SH = S.quality === 'high' ? 4096 : 2048;
+sun.shadow.mapSize.set(SH, SH);
+Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 220 });
 sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.04;
 scene.add(sun); scene.add(sun.target);
-scene.add(new THREE.AmbientLight(0xffffff, 0.12));
 
-// map
-const MAP = buildMap(scene);
-mergeStatic(MAP.group);
-const NAV = buildNav(MAP.boxes, MAP.bounds);
+/** World state: current map, nav graph, snow. */
+const W = { map: null, nav: null, snow: null };
+let MAP = null, NAV = null;
+function loadWorld(id) {
+  if (W.map) {
+    scene.remove(W.map.group);
+    W.map.group.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+  }
+  if (W.snow) { scene.remove(W.snow); W.snow = null; }
+  const m = buildMap(scene, id);
+  mergeStatic(m.group);
+  W.map = MAP = m; W.nav = NAV = buildNav(m.boxes, m.bounds);
+  const L = m.light;
+  scene.background = store.bg[L.sky] || null;
+  scene.backgroundIntensity = L.sky === 'night' ? 0.7 : 1;
+  scene.environment = store.env[L.sky] || null;
+  vmScene.environment = scene.environment; vmScene.environmentIntensity = 0.8;
+  scene.fog.color.set(L.fog[0]); scene.fog.near = L.fog[1]; scene.fog.far = L.fog[2];
+  hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2];
+  sun.color.set(L.sun[0]); sun.intensity = L.sun[1]; sun.position.set(...L.sunPos);
+  renderer.toneMappingExposure = L.exposure;
+  m.group.traverse((o) => { if (o.isMesh && o.material && 'envMapIntensity' in o.material) o.material.envMapIntensity = L.env; });
+  if (m.snow) {
+    const N = S.quality === 'low' ? 1500 : 4000, pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - 0.5) * 100; pos[i * 3 + 1] = Math.random() * 30; pos[i * 3 + 2] = (Math.random() - 0.5) * 80; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    W.snow = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 0.09, transparent: true, opacity: 0.85, depthWrite: false }));
+    scene.add(W.snow);
+  }
+  return m;
+}
+function updateSnow(dt) {
+  if (!W.snow) return;
+  const p = W.snow.geometry.attributes.position, t = performance.now() / 1000;
+  for (let i = 0; i < p.count; i++) {
+    let y = p.getY(i) - dt * (1.2 + (i % 7) * 0.12);
+    if (y < 0) y += 30;
+    p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(t + i) * dt * 0.3);
+  }
+  p.needsUpdate = true;
+}
 
 /** Merge static map meshes per material (hundreds of draw calls → a dozen). */
 function mergeStatic(group) {
@@ -113,7 +129,7 @@ function mergeStatic(group) {
 // viewmodel scene (drawn on top of the world)
 const vmScene = new THREE.Scene();
 const vmCam = new THREE.PerspectiveCamera(62, 1, 0.01, 10);
-vmScene.add(new THREE.HemisphereLight(0xfff4e0, 0x8a7458, 2.4));
+vmScene.add(new THREE.HemisphereLight(0xfff4e0, 0x8a7458, 2.2));
 const vmSun = new THREE.DirectionalLight(0xfff1dc, 2.6); vmSun.position.set(0.6, 1, 0.4); vmScene.add(vmSun);
 const vmRim = new THREE.DirectionalLight(0x9ec5ff, 1.2); vmRim.position.set(-1, 0.3, -0.5); vmScene.add(vmRim);
 const vmRoot = new THREE.Group(); vmScene.add(vmRoot);
@@ -125,6 +141,7 @@ function resize() {
   camera.updateProjectionMatrix(); vmCam.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize); resize();
+function setRenderScale(k) { renderScale = k; renderer.setPixelRatio(k); resize(); }
 
 // ═══ Audio (synth) ═════════════════════════════════════════════════════════
 let AC = null, master = null;
@@ -177,6 +194,13 @@ function sfx(kind, pos, vol = 1) {
     case 'impact': burst(0.05, 2500 + Math.random() * 2000, 2, 0.15); break;
     case 'level': [523, 659, 784, 1047].forEach((f, i) => osc('triangle', f, f, 0.12, 0.2, i * 0.07)); break;
     case 'win': [392, 523, 659, 784, 1047, 1319].forEach((f, i) => osc('triangle', f, f, 0.2, 0.22, i * 0.09)); break;
+    case 'boom': burst(0.9, 500, 0.4, 1.0, 'lowpass'); burst(1.4, 90, 0.4, 1.0, 'lowpass'); osc('sine', 70, 28, 0.9, 0.9); break;
+    case 'throw': burst(0.18, 1200, 1, 0.25); break;
+    case 'bounce': osc('triangle', 900, 500, 0.05, 0.2); break;
+    case 'pin': osc('square', 2600, 2400, 0.04, 0.1); osc('square', 1800, 1700, 0.05, 0.1, 0.06); break;
+    case 'streak': [659, 880, 1175].forEach((f, i) => osc('square', f, f, 0.12, 0.12, i * 0.06)); break;
+    case 'click': osc('square', 1200, 1100, 0.03, 0.08); break;
+    case 'buy': [784, 1047, 1319].forEach((f, i) => osc('triangle', f, f, 0.12, 0.2, i * 0.06)); break;
   }
 }
 const SHOT_SND = { rifle: 'rifle', rifle2: 'rifle', lmg: 'lmg', smg: 'smg', shotgun: 'shotgun', sniper: 'sniper', pistol: 'pistol', pistol2: 'heavy', revolver: 'heavy', knife: 'knife' };
@@ -222,18 +246,7 @@ function updateFx(dt) {
 
 // ═══ Characters ════════════════════════════════════════════════════════════
 const COLORS = [0xe63946, 0x2a9d8f, 0xf4a261, 0x457b9d, 0x9b5de5, 0x06d6a0, 0xef476f, 0xffd166, 0x118ab2, 0x8ac926, 0xff7f50, 0x6a4c93];
-const SKIN = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
-function faceTex(skin, seed) {
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-  g.fillStyle = '#' + skin.toString(16).padStart(6, '0'); g.fillRect(0, 0, 64, 64);
-  g.fillStyle = '#111'; g.fillRect(16, 22, 8, 9); g.fillRect(40, 22, 8, 9);
-  g.fillStyle = '#fff'; g.fillRect(18, 23, 3, 3); g.fillRect(42, 23, 3, 3);
-  g.strokeStyle = '#3a1d0f'; g.lineWidth = 3; g.beginPath();
-  if (seed % 3 === 0) g.arc(32, 38, 10, 0.2, Math.PI - 0.2); else if (seed % 3 === 1) { g.moveTo(22, 46); g.lineTo(42, 44); } else g.arc(32, 50, 9, Math.PI + 0.4, -0.4);
-  g.stroke();
-  g.fillStyle = '#5a3520'; g.fillRect(14, 16, 12, 3); g.fillRect(38, 16, 12, 3);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter; return t;
-}
+const TEAM_COL = { red: 0xef4444, blue: 0x3b82f6 };
 function nameTag(text, color) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
   g.font = 'bold 30px system-ui,Segoe UI,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -245,49 +258,26 @@ function nameTag(text, color) {
   s.scale.set(1.6, 0.4, 1); return s;
 }
 function hashStr(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
-function buildCharacter(id, name, colorIdx) {
-  const h = hashStr(id), color = COLORS[colorIdx % COLORS.length], skin = SKIN[h % SKIN.length];
-  const root = new THREE.Group();
-  const body = new THREE.Group(); body.scale.setScalar(0.88); root.add(body);
-  const shirt = new THREE.MeshStandardMaterial({ color, roughness: 0.85 });
-  const pants = new THREE.MeshStandardMaterial({ color: [0x2b2d42, 0x3d405b, 0x495057, 0x5c4033][h % 4], roughness: 0.9 });
-  const skinM = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.7 });
-  const boot = new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.8 });
-  const mk = (w, hh, d, m, x, y, z, parent) => { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); mesh.position.set(x, y, z); mesh.castShadow = true; mesh.receiveShadow = true; (parent || body).add(mesh); return mesh; };
-  const legs = [];
-  for (const sx of [-0.15, 0.15]) {
-    const pivot = new THREE.Group(); pivot.position.set(sx, 0.9, 0); body.add(pivot);
-    mk(0.27, 0.72, 0.3, pants, 0, -0.36, 0, pivot); mk(0.29, 0.16, 0.36, boot, 0, -0.82, -0.03, pivot);
-    legs.push(pivot);
-  }
-  const torso = mk(0.64, 0.74, 0.36, shirt, 0, 1.27, 0);
-  mk(0.66, 0.08, 0.38, new THREE.MeshStandardMaterial({ color: 0x3b2a1a }), 0, 0.93, 0);
-  mk(0.5, 0.3, 0.06, new THREE.MeshStandardMaterial({ color: 0x2f3e46, roughness: 0.8 }), 0, 1.33, -0.2); // vest plate
-  const arms = [];
-  for (const sx of [-0.43, 0.43]) {
-    const pivot = new THREE.Group(); pivot.position.set(sx, 1.58, 0); body.add(pivot);
-    mk(0.22, 0.42, 0.24, shirt, 0, -0.18, 0, pivot); mk(0.2, 0.32, 0.22, skinM, 0, -0.52, 0, pivot);
-    arms.push(pivot);
-  }
-  const faceM = new THREE.MeshStandardMaterial({ map: faceTex(skin, h), roughness: 0.7 });
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), [skinM, skinM, skinM, skinM, skinM, faceM]);
-  head.position.set(0, 1.9, 0); head.castShadow = true; body.add(head);
-  // headwear
-  const hatM = new THREE.MeshStandardMaterial({ color: h % 2 ? color : 0x3d5a40, roughness: 0.8 });
-  if (h % 3 === 0) { mk(0.5, 0.16, 0.5, hatM, 0, 2.18, 0); mk(0.5, 0.04, 0.24, hatM, 0, 2.12, -0.33); }
-  else if (h % 3 === 1) { const helm = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), hatM); helm.position.set(0, 2.08, 0); helm.scale.set(1, 0.8, 1.05); helm.castShadow = true; body.add(helm); }
-  else { mk(0.48, 0.12, 0.48, new THREE.MeshStandardMaterial({ color: 0x222222 }), 0, 1.95, 0.0); mk(0.48, 0.1, 0.02, new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.6, roughness: 0.2 }), 0, 1.95, -0.24); }
-  const gunHolder = new THREE.Group(); gunHolder.position.set(0, -0.62, -0.08); arms[1].add(gunHolder);
-  const tag = nameTag(name, '#' + color.toString(16).padStart(6, '0')); tag.position.set(0, 2.35, 0); root.add(tag);
-  scene.add(root);
-  return { root, body, legs, arms, head, torso, gunHolder, tag, gun: null, gunKey: null, color };
+function outfitFor(rec) {
+  const o = Object.assign({}, outfitById(rec.outfit));
+  if (rec.team) { const c = new THREE.Color(o.body); c.lerp(new THREE.Color(rec.team === 'red' ? 0xff6b6b : 0x6b9bff), 0.55); o.body = c.getHex(); }
+  return o;
 }
-function setCharGun(model, key) {
-  if (model.gunKey === key) return;
+function buildCharacter(id, rec) {
+  const sold = makeSoldier(outfitFor(rec));
+  const col = rec.team ? TEAM_COL[rec.team] : COLORS[(rec.color || 0) % COLORS.length];
+  const tag = nameTag(rec.name || 'Player', '#' + col.toString(16).padStart(6, '0'));
+  tag.position.set(0, 2.25, 0); sold.root.add(tag);
+  scene.add(sold.root);
+  return Object.assign(sold, { tag, gun: null, gunKey: null, outfitKey: rec.outfit + '|' + rec.team });
+}
+function setCharGun(model, key, skin) {
+  const k = key + '|' + (skin || '');
+  if (model.gunKey === k) return;
   if (model.gun) model.gunHolder.remove(model.gun);
-  const g = buildGun(WEAPONS[key].model).group;
-  g.scale.setScalar(1.25); g.rotation.x = -Math.PI / 2; g.position.set(0, 0, 0);
-  model.gunHolder.add(g); model.gun = g; model.gunKey = key;
+  const g = buildGun(WEAPONS[key].model, skin).group;
+  g.position.set(0, 0, -0.05);
+  model.gunHolder.add(g); model.gun = g; model.gunKey = k;
 }
 
 // ═══ Entities ═══════════════════════════════════════════════════════════════
@@ -297,7 +287,7 @@ const EYE = 1.6, RADIUS = 0.32, HEIGHT = 1.8, CROUCH_DROP = 0.5;
 
 function makeEnt(id, rec) {
   const e = {
-    id, name: rec.name || 'Player', color: rec.color || 0, bot: !!rec.bot, owner: rec.owner || id,
+    id, name: rec.name || 'Player', color: rec.color || 0, bot: !!rec.bot, owner: rec.owner || id, team: rec.team || null, outfit: rec.outfit || 'standard', skin: rec.skin || 'factory',
     pos: new THREE.Vector3(0, 0, 0), vel: new THREE.Vector3(), yaw: 0, pitch: 0, crouch: 0, onGround: false,
     hp: 100, alive: false, respawnT: 0, spawnProt: 0,
     weapon: 'ar', ammo: {}, reloadT: 0, fireCD: 0, burstLeft: 0, burstT: 0, triggerHeld: false,
@@ -306,20 +296,22 @@ function makeEnt(id, rec) {
     model: null, ai: null,
   };
   e.mine = e.owner === myId;
-  e.model = buildCharacter(id, e.name, e.color);
+  e.model = buildCharacter(id, rec);
   e.model.root.visible = false;
   ENT.set(id, e);
   return e;
 }
 function removeEnt(id) {
   const e = ENT.get(id); if (!e) return;
-  scene.remove(e.model.root); ENT.delete(id);
+  scene.remove(e.model.root); disposeSoldier(e.model); ENT.delete(id);
 }
 function currentWeapon(e) {
   if (matchMode() === 'arsenal') return ARSENAL[Math.min(e.level, ARSENAL.length - 1)];
   return e.weapon;
 }
 function matchMode() { return (net && net.meta && net.meta.mode) || S.mode; }
+function isTeammate(a, b) { return matchMode() === 'tdm' && a && b && a.team && a.team === b.team; }
+const RUN = { shots: 0, hits: 0, hsHits: 0 };
 function ammoOf(e, w) { if (e.ammo[w] == null) e.ammo[w] = WEAPONS[w].mag; return e.ammo[w]; }
 
 // hitboxes from an entity's (rendered) position
@@ -337,7 +329,7 @@ function overlaps(x, y, z, h, b) {
 }
 function nearBoxes(p) {
   const out = [];
-  for (const b of MAP.boxes) if (p.x + 3 > b.min[0] && p.x - 3 < b.max[0] && p.z + 3 > b.min[2] && p.z - 3 < b.max[2] && p.y + 4 > b.min[1] && p.y - 3 < b.max[1]) out.push(b);
+  for (const b of W.map.boxes) if (p.x + 3 > b.min[0] && p.x - 3 < b.max[0] && p.z + 3 > b.min[2] && p.z - 3 < b.max[2] && p.y + 4 > b.min[1] && p.y - 3 < b.max[1]) out.push(b);
   return out;
 }
 function freeAt(x, y, z, h, near) { for (const b of near) if (overlaps(x, y, z, h, b)) return false; return true; }
@@ -377,8 +369,8 @@ function physics(e, wish, jump, dt) {
     for (const b of near) if (overlaps(e.pos.x, e.pos.y - 0.06, e.pos.z, h, b)) { e.onGround = true; break; }
   }
   if (e.onGround && !wasGround && e === me) sfx('land', null, 0.6);
-  e.pos.x = Math.max(MAP.bounds.minX, Math.min(MAP.bounds.maxX, e.pos.x));
-  e.pos.z = Math.max(MAP.bounds.minZ, Math.min(MAP.bounds.maxZ, e.pos.z));
+  e.pos.x = Math.max(W.map.bounds.minX, Math.min(W.map.bounds.maxX, e.pos.x));
+  e.pos.z = Math.max(W.map.bounds.minZ, Math.min(W.map.bounds.maxZ, e.pos.z));
   if (e.pos.y < -5) { e.pos.y = 1; e.vel.y = 0; }
 }
 
@@ -398,7 +390,7 @@ function aimDir(e, spread) {
 function eyePos(e) { return new THREE.Vector3(e.pos.x, e.pos.y + EYE - e.crouch * CROUCH_DROP, e.pos.z); }
 /** Trace from origin along dir; returns {point, normal?, ent?, head?} */
 function trace(shooter, o, d, maxT) {
-  const w = rayBoxes(MAP.boxes, o.x, o.y, o.z, d.x || 1e-9, d.y || 1e-9, d.z || 1e-9, maxT);
+  const w = rayBoxes(W.map.boxes, o.x, o.y, o.z, d.x || 1e-9, d.y || 1e-9, d.z || 1e-9, maxT);
   let best = w ? { t: w.t, normal: w.normal } : { t: maxT };
   for (const e of ENT.values()) {
     if (e === shooter || !e.alive) continue;
@@ -456,7 +448,9 @@ function fire(e, scoped) {
   }
   const muzzle = e === me ? vmMuzzleWorld() : o.clone().add(new THREE.Vector3(-Math.sin(e.yaw) * 0.6, -0.25, -Math.cos(e.yaw) * 0.6));
   const ev = { type: 's', from: e.id, w: key, o: [r2(muzzle.x), r2(muzzle.y), r2(muzzle.z)], e: [r2(endPoint.x), r2(endPoint.y), r2(endPoint.z)] };
+  if (hitEnt && isTeammate(e, hitEnt)) hitEnt = null;
   if (hitEnt) { ev.to = hitEnt.id; ev.dmg = Math.round(dmg); ev.hs = anyHead ? 1 : 0; }
+  if (e === me) { RUN.shots++; if (hitEnt) { RUN.hits++; if (anyHead) RUN.hsHits++; } }
   net.sendEvent(ev);
   if (hooks.localShot) hooks.localShot(e, ev);
   if (e === me) {
@@ -486,6 +480,7 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'KeyR') startReload(me);
   if (matchMode() === 'dm') { const n = parseInt(e.key, 10); if (n >= 1 && n <= DM_LOADOUT.length) switchWeapon(DM_LOADOUT[n - 1]); }
   if (e.code === 'KeyV' || e.code === 'KeyQ') quickMelee();
+  if (e.code === 'KeyG' && hooks.grenade) hooks.grenade();
 });
 document.addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'Tab') showScoreboard(false); });
 document.addEventListener('mousedown', (e) => {
@@ -527,7 +522,7 @@ function quickMelee() {
   for (const off of [0, -0.15, 0.15]) { const r = trace(me, o, aimDir({ yaw: me.yaw + off, pitch: me.pitch }, 0), 2.4); if (r.ent && (!best || r.t < best.t)) best = r; }
   vm.swing = 0.25; sfx('knife');
   const ev = { type: 's', from: me.id, w: 'knife', o: [r2(o.x), r2(o.y), r2(o.z)], e: [r2(o.x), r2(o.y), r2(o.z)] };
-  if (best) { ev.to = best.ent.id; ev.dmg = 55; ev.hs = 0; hitMarker(false); sfx('hit'); }
+  if (best && !isTeammate(me, best.ent)) { ev.to = best.ent.id; ev.dmg = 55; ev.hs = 0; hitMarker(false); sfx('hit'); }
   net.sendEvent(ev);
   if (hooks.localShot) hooks.localShot(me, ev);
 }
@@ -539,14 +534,16 @@ const vm = { group: null, gun: null, arms: null, key: null, kick: 0, swayX: 0, s
 function buildViewmodel() {
   if (!me) return;
   const key = currentWeapon(me);
-  if (vm.key === key && vm.group) return;
+  const skinKey = key + '|' + profile().skin + '|' + profile().outfit;
+  if (vm.key === skinKey && vm.group) return;
   if (vm.group) vmRoot.remove(vm.group);
   const g = new THREE.Group();
-  const gun = buildGun(WEAPONS[key].model);
+  const prof = profile();
+  const gun = buildGun(WEAPONS[key].model, prof.skin);
   gun.group.position.z = -0.1;
   g.add(gun.group);
   g.scale.setScalar(0.72);
-  const arms = buildArms(COLORS[me.color % COLORS.length]);
+  const arms = buildArms(new THREE.Color(outfitById(profile().outfit).body).multiply(new THREE.Color(0x8a7a5a)).getHex());
   const model = WEAPONS[key].model;
   if (model === 'pistol' || model === 'pistol2' || model === 'revolver' || model === 'knife') arms.children.slice(2).forEach((c) => (c.visible = false));
   g.add(arms);
@@ -554,7 +551,7 @@ function buildViewmodel() {
   fs.scale.setScalar(0.32); fs.position.copy(gun.muzzle.position).add(gun.group.position); fs.visible = false; g.add(fs);
   const light = new THREE.PointLight(0xffb347, 0, 4); light.position.copy(fs.position); g.add(light);
   vmRoot.add(g);
-  Object.assign(vm, { group: g, gun, arms, key, flashSprite: fs, light });
+  Object.assign(vm, { group: g, gun, arms, key: skinKey, wkey: key, flashSprite: fs, light });
 }
 function vmMuzzleWorld() {
   // approximate muzzle in world space: a bit right/down/forward of the eye
@@ -564,7 +561,7 @@ function vmMuzzleWorld() {
 }
 function updateViewmodel(dt) {
   if (!vm.group || !me) return;
-  const W = WEAPONS[vm.key];
+  const W = WEAPONS[vm.wkey];
   const speed = Math.hypot(me.vel.x, me.vel.z);
   vm.bob += dt * speed * 1.6 * (me.onGround ? 1 : 0.2);
   vm.kick *= Math.pow(0.0005, dt); vm.swayX *= Math.pow(0.002, dt); vm.swayY *= Math.pow(0.002, dt);
@@ -603,12 +600,21 @@ function sortedPlayers() {
   return [...ENT.values()].sort((a, b) => (matchMode() === 'arsenal' ? (b.level - a.level) || (b.kills - a.kills) : (b.kills - a.kills) || (a.deaths - b.deaths)));
 }
 function renderScoreboard(target) {
-  const ars = matchMode() === 'arsenal';
-  const rows = sortedPlayers().map((e, i) => `<tr class="${e.id === myId ? 'me' : ''}"><td>${i + 1}</td><td><i class="dot" style="background:#${COLORS[e.color % COLORS.length].toString(16).padStart(6, '0')}"></i>${esc(e.name)}${e.bot ? ' <small>BOT</small>' : ''}</td>${ars ? `<td>${e.level + 1}/${ARSENAL.length} <small>${esc(WEAPONS[ARSENAL[Math.min(e.level, ARSENAL.length - 1)]].name)}</small></td>` : ''}<td>${e.kills}</td><td>${e.deaths}</td></tr>`).join('');
-  (target || $('#sb-body')).innerHTML = `<table><thead><tr><th>#</th><th>Player</th>${ars ? '<th>Weapon</th>' : ''}<th>K</th><th>D</th></tr></thead><tbody>${rows}</tbody></table>`;
+  const ars = matchMode() === 'arsenal', tdm = matchMode() === 'tdm';
+  const row = (e, i) => `<tr class="${e.id === myId ? 'me' : ''}"><td>${i + 1}</td><td><i class="dot" style="background:#${(e.team ? TEAM_COL[e.team] : COLORS[e.color % COLORS.length]).toString(16).padStart(6, '0')}"></i>${esc(e.name)}${e.bot ? ' <small>BOT</small>' : ''}</td>${ars ? `<td>${e.level + 1}/${ARSENAL.length} <small>${esc(WEAPONS[ARSENAL[Math.min(e.level, ARSENAL.length - 1)]].name)}</small></td>` : ''}<td>${e.kills}</td><td>${e.deaths}</td><td>${e.deaths ? (e.kills / e.deaths).toFixed(2) : e.kills.toFixed(2)}</td></tr>`;
+  const head = `<thead><tr><th>#</th><th>Player</th>${ars ? '<th>Weapon</th>' : ''}<th>K</th><th>D</th><th>K/D</th></tr></thead>`;
+  let html = '';
+  if (tdm) {
+    for (const t of ['red', 'blue']) {
+      const list = sortedPlayers().filter((e) => e.team === t);
+      const score = list.reduce((a, e) => a + e.kills, 0);
+      html += `<div class="sb-team ${t}"><b>${t === 'red' ? 'RED' : 'BLUE'} TEAM</b><span>${score}</span></div><table>${head}<tbody>${list.map(row).join('')}</tbody></table>`;
+    }
+  } else html = `<table>${head}<tbody>${sortedPlayers().map(row).join('')}</tbody></table>`;
+  (target || $('#sb-body')).innerHTML = html;
 }
 
-export { S, saveSettings, $, esc, getName, setName, renderer, scene, camera, vmScene, vmCam, MAP, NAV, ENT, makeEnt, removeEnt, currentWeapon, matchMode, ammoOf, hitboxes, physics, fire, trace, eyePos, aimDir, startReload, sfx, SHOT_SND, tracer, sparks, worldFlash, decal, updateFx, setCharGun, COLORS, vm, buildViewmodel, updateViewmodel, keys, toast, killFeed, renderScoreboard, showScoreboard, hitMarker, requestLock, triggerPull, quickMelee, spreadOf };
+export { S, saveSettings, $, esc, getName, setName, renderer, scene, camera, vmScene, vmCam, W, loadWorld, updateSnow, setRenderScale, ENT, isTeammate, RUN, TEAM_COL, outfitFor, hashStr, makeEnt, removeEnt, currentWeapon, matchMode, ammoOf, hitboxes, physics, fire, trace, eyePos, aimDir, startReload, sfx, SHOT_SND, tracer, sparks, worldFlash, decal, updateFx, setCharGun, COLORS, vm, buildViewmodel, updateViewmodel, keys, toast, killFeed, renderScoreboard, showScoreboard, hitMarker, requestLock, triggerPull, quickMelee, spreadOf };
 export const G = {
   get net() { return net; }, set net(v) { net = v; },
   get me() { return me; }, set me(v) { me = v; },
