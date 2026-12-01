@@ -60,7 +60,7 @@ class Local extends Base {
       }
       if (changed) this.emit('players', this.players);
     }, 1000);
-    window.addEventListener('beforeunload', () => this.leave());
+    window.addEventListener('pagehide', () => this.leave());
   }
   _msg(d) {
     if (d.from) this.seen[d.from] = Date.now();

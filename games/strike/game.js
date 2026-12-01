@@ -22,7 +22,7 @@ const TIPS = [
   'Headshots deal 2–3× damage. Aim for the visor!',
   'In Arsenal, getting knifed drops you back one weapon. Watch your back.',
   'Press G to throw a frag grenade — great for clearing rooms.',
-  'Hold Shift to sprint, Ctrl or C to crouch for better accuracy.',
+  'Hold Shift to sprint, C to crouch for better accuracy.',
   'Right-click to aim down sights. The Longshot sniper zooms in.',
   'Earn coins every match and spend them in the Locker on outfits and weapon skins.',
   'Create a room and send the 5-letter code to play with friends.',
@@ -261,7 +261,11 @@ function afterJoin(code, kind) {
   onMeta(G.net.meta);
 }
 function leave() { try { if (G.net) G.net.leave(); } catch {} location.href = location.pathname; }
-window.addEventListener('beforeunload', () => { try { if (G.net) G.net.leave(); } catch {} });
+window.addEventListener('beforeunload', (ev) => {
+  // safety net: ask before closing the tab mid-match (e.g. an accidental Ctrl+W)
+  if (G.inMatch && G.me && !endShown) { ev.preventDefault(); ev.returnValue = ''; }
+});
+window.addEventListener('pagehide', () => { try { if (G.net) G.net.leave(); } catch {} });
 function hostStartMatch() {
   if (!G.isHost) return;
   const m = G.net.meta;
@@ -706,7 +710,7 @@ function updateMe(dt, Wp) {
   let fx = 0, fz = 0;
   if (active) { if (keys.KeyW) fz -= 1; if (keys.KeyS) fz += 1; if (keys.KeyA) fx -= 1; if (keys.KeyD) fx += 1; }
   const len = Math.hypot(fx, fz) || 1;
-  const crouch = active && (keys.ControlLeft || keys.KeyC);
+  const crouch = active && (keys.KeyC);
   const sprint = active && keys.ShiftLeft && fz < 0 && !crouch && !G.rightDown;
   me.crouch += ((crouch ? 1 : 0) - me.crouch) * Math.min(1, dt * 12);
   me.sprinting = sprint;
@@ -824,6 +828,7 @@ function updateHud(dt) {
   const spread = me.alive ? Math.min(60, 6 + ((Wp.scope && !G.scoped ? Wp.unscopedSpread : Wp.spread) + Wp.moveSpread * Math.min(1, Math.hypot(me.vel.x, me.vel.z) / Wp.speed) + (me.onGround ? 0 : 0.06) + (me.recoil || 0)) * 500) : 6;
   $('#crosshair').style.setProperty('--gap', spread.toFixed(1) + 'px');
   $('#crosshair').classList.toggle('hidden', G.scoped);
+  $('#crosshair').classList.toggle('ads', !!G.rightDown && !G.scoped && !Wp.melee);
   $('#scope').classList.toggle('hidden', !G.scoped);
   if (G.hmT > 0) { G.hmT -= dt; if (G.hmT <= 0) $('#hitmarker').classList.remove('on'); }
   dmgFlash = Math.max(0, dmgFlash - dt * 1.5);

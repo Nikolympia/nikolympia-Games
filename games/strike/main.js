@@ -570,7 +570,8 @@ function updateViewmodel(dt) {
   vm.ads = (vm.ads || 0) + (ads - (vm.ads || 0)) * Math.min(1, dt * 14);
   const reloadK = me.reloadT > 0 ? Math.sin(Math.min(1, 1 - me.reloadT / W.reload) * Math.PI) : 0;
   const bx = Math.sin(vm.bob) * 0.012 * (1 - vm.ads * 0.8), by = Math.abs(Math.cos(vm.bob)) * 0.012 * (1 - vm.ads * 0.8);
-  const baseX = 0.16 * (1 - vm.ads), baseY = -0.15 + vm.ads * 0.08, baseZ = -0.36 + vm.ads * 0.06;
+  // ADS keeps the gun low and to the right so the centre of the screen (crosshair + target) stays clear
+  const baseX = 0.16 - vm.ads * 0.05, baseY = -0.15 - vm.ads * 0.02, baseZ = -0.36 + vm.ads * 0.03;
   vm.group.position.set(baseX + bx - vm.swayX, baseY - by + vm.swayY - reloadK * 0.18 - me.crouch * 0.01, baseZ + vm.kick * 0.25);
   vm.group.rotation.set(vm.kick * 1.2 + reloadK * 0.5 + vm.swayY * 2, -vm.swayX * 2 + reloadK * 0.3, reloadK * 0.6);
   if (vm.swing > 0) { const k = Math.sin((1 - vm.swing / 0.25) * Math.PI); vm.group.rotation.y += k * 0.9; vm.group.rotation.x -= k * 0.4; vm.group.position.x -= k * 0.12; }
@@ -623,7 +624,7 @@ export const G = {
   get isHost() { return isHost; }, set isHost(v) { isHost = v; },
   get locked() { return locked; },
   get mouseDown() { return mouseDown; },
-  get rightDown() { return rightDown; },
+  get rightDown() { return rightDown; }, set rightDown(v) { rightDown = v; },
   get scoped() { return scoped; }, set scoped(v) { scoped = v; },
   get hmT() { return hmT; }, set hmT(v) { hmT = v; },
   get camKick() { return camKick; }, set camKick(v) { camKick = v; },
