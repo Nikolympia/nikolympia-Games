@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
   <title>Nikolympia — Game hub · Play free browser games now</title>
-  <meta name="description" content="Game hub: play now in your browser — roguelike survival, idle ascension, vertical climb. Live global leaderboards. No install. Jump in and beat #1.">
+  <meta name="description" content="12 free browser games with live global leaderboards: snake, falling blocks, brick breaker, space shooter, runner, 2048, tower defense, roguelike and more. No install — level up across every game.">
   <meta name="keywords" content="game hub, play now, free games, browser games, online games, html5 games, nikolympia, idle games, roguelike, leaderboards">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
   <meta property="og:title" content="Nikolympia — Game hub · Play now (free browser games)">
@@ -30,7 +30,7 @@
       <ul class="nav-links">
         <li><a href="index.html" class="active">Home</a></li>
         <li><a href="#games">Games</a></li>
-        <li><a href="#scores">Scores</a></li>
+        <li><a href="leaderboards.html">Leaderboards</a></li>
         <li><a href="about.html">About</a></li>
         <li><a href="contact.html">Contact</a></li>
         <li><a href="privacy.html">Privacy</a></li>
@@ -45,10 +45,10 @@
       <div class="hero-v2-copy">
         <p class="hero-eyebrow">Global boards · Instant play · No install</p>
         <h1 class="hero-headline">Climb the board.<span class="hero-accent"> Steal #1.</span> One more run.</h1>
-        <p class="hero-sub">Three games, real-time leaderboards, zero download — someone’s name is on top. Make it yours.</p>
+        <p class="hero-sub">12 games, a global leaderboard on every one, XP and achievements that follow you across the whole arcade — zero download. Someone’s name is on top. Make it yours.</p>
         <p class="hero-live-teaser" id="hero-live-teaser" hidden aria-live="polite"></p>
         <ul class="hero-trust" aria-label="Highlights">
-          <li>Real players, real ranks</li>
+          <li>12 games · 80+ achievements</li><li>Real players, real ranks</li>
           <li>Fast runs — instant retry</li>
           <li>Optional account — your name on the board</li>
         </ul>
@@ -61,6 +61,12 @@
     </div>
   </section>
 
+  <section class="section profile-section" id="profile" aria-label="Your arcade profile">
+    <div class="section-inner">
+      <div class="profile-card" id="nk-profile-card"></div>
+    </div>
+  </section>
+
   <section class="home-lb-section" id="scores">
     <div class="section-inner">
       <div class="section-header home-lb-section-header">
@@ -69,6 +75,7 @@
           <span class="live-pulse-badge" title="Leaderboard data from Firebase"><span class="live-dot" aria-hidden="true"></span> Live</span>
         </div>
         <span class="home-lb-updated" id="home-lb-updated" aria-live="polite"></span>
+        <a href="leaderboards.html" class="section-link">Full leaderboards →</a>
       </div>
       <p class="home-lb-deck">Top score on each game right now — close the gap and take the crown.</p>
       <div id="home-lb-root" class="home-lb-grid">
@@ -120,6 +127,38 @@
           <h3><a href="bullet-hell/index.html">Survival Danmaku</a></h3>
           <p>Pure bullet hell: dodge forever as patterns ramp — no shooting. Shift for focus mode, graze bullets for bonus score. Best survival time saved locally.</p>
         </article>
+        <article class="home-game-blurb">
+          <h3><a href="games/neon-serpent/">Neon Serpent</a></h3>
+          <p>Snake with combo multipliers, gold orbs, four power-ups, roaming hunters you can dash over, and three modes (Classic, Portal, Maze).</p>
+        </article>
+        <article class="home-game-blurb">
+          <h3><a href="games/stack-storm/">Stack Storm</a></h3>
+          <p>A modern falling-block puzzler: hold, ghost piece, T-spins, combos and back-to-back bonuses. Play endless Marathon, 2-minute Blitz or the rising-garbage Storm.</p>
+        </article>
+        <article class="home-game-blurb">
+          <h3><a href="games/shatter-break/">Shatter Break</a></h3>
+          <p>Brick breaker with lasers, fireballs, multiball, TNT and steel bricks, chain multipliers and a boss every fifth stage.</p>
+        </article>
+        <article class="home-game-blurb">
+          <h3><a href="games/astro-rampage/">Astro Rampage</a></h3>
+          <p>Twin-stick space shooter. Clear waves, collect credits, and upgrade damage, multishot, drones and bombs in the hangar before the motherships arrive.</p>
+        </article>
+        <article class="home-game-blurb">
+          <h3><a href="games/pulse-runner/">Pulse Runner</a></h3>
+          <p>Endless neon runner across five biomes. Jump, slide, stomp drones and finish three missions per run, then spend your coins on skins.</p>
+        </article>
+        <article class="home-game-blurb">
+          <h3><a href="games/fusion-2048/">Fusion 2048</a></h3>
+          <p>The merge puzzle with smooth animations, combo bonuses, undo, Hammer and Swap powers, a 5×5 Mega board and a timed Rush mode.</p>
+        </article>
+        <article class="home-game-blurb">
+          <h3><a href="games/last-bastion/">Last Bastion</a></h3>
+          <p>Tower defense with six towers and four upgrade tiers each, armored, healing and shielded enemies, a boss every ten waves and three maps.</p>
+        </article>
+        <article class="home-game-blurb">
+          <h3><a href="games/crypt-delver/">Crypt Delver</a></h3>
+          <p>A turn-based roguelike: procedural floors with fog of war, eleven monster types, loot, scrolls, shrines and a boss every five floors. Permadeath.</p>
+        </article>
       </div>
     </div>
   </section>
@@ -138,7 +177,11 @@
     <div class="section-inner">
       <div class="section-header">
         <h2 class="section-title">All games</h2>
-        <a href="#scores" class="section-link">See scores ↑</a>
+        <a href="leaderboards.html" class="section-link">Leaderboards →</a>
+      </div>
+      <div class="games-toolbar">
+        <div class="games-chips" id="games-chips" role="toolbar" aria-label="Filter games"></div>
+        <input type="search" id="games-search" class="games-search" placeholder="Search games…" aria-label="Search games">
       </div>
       <div class="games-grid" id="all-games-grid"></div>
     </div>
@@ -167,7 +210,11 @@
         </div>
         <div class="faq-item">
           <dt>Are leaderboards real?</dt>
-          <dd>Yes. Scores are submitted to our database (Google Firebase). We discourage cheating and can remove abusive or impossible entries.</dd>
+          <dd>Yes — every game has one. Scores are submitted to our database (Google Firebase). We discourage cheating and can remove abusive or impossible entries.</dd>
+        </div>
+        <div class="faq-item">
+          <dt>What are XP and levels?</dt>
+          <dd>Every run in the arcade games earns XP toward one shared player level, and each game has its own achievements. The daily featured game gives double XP. Progress is saved in your browser.</dd>
         </div>
         <div class="faq-item">
           <dt>Why are there ads?</dt>
@@ -199,7 +246,7 @@
         <h4>Play</h4>
         <ul>
           <li><a href="#games">All games</a></li>
-          <li><a href="#scores">Leaderboards</a></li>
+          <li><a href="leaderboards.html">Leaderboards</a></li>
           <li><a href="contact.html">Feedback</a></li>
           <li><a href="#faq">FAQ</a></li>
         </ul>

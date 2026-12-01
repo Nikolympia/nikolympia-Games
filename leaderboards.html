@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Leaderboards — every game · Nikolympia Games</title>
+  <meta name="description" content="Live global leaderboards for all 12 Nikolympia browser games. See the top 50 players in every game and find out how far you are from #1.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="canonical" href="https://nikolympiagames.com/leaderboards.html">
+  <link rel="stylesheet" href="site.css">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6748990540318826" crossorigin="anonymous"></script>
+</head>
+<body>
+
+  <nav class="site-nav">
+    <div class="nav-inner">
+      <a href="index.html" class="nav-logo">NIKOLYMPIA</a>
+      <button class="nav-toggle" aria-label="Menu" onclick="document.querySelector('.nav-links').classList.toggle('open')">&#9776;</button>
+      <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="index.html#games">Games</a></li>
+        <li><a href="leaderboards.html" class="active">Leaderboards</a></li>
+        <li><a href="about.html">About</a></li>
+        <li><a href="contact.html">Contact</a></li>
+        <li><a href="privacy.html">Privacy</a></li>
+        <li><a href="terms.html">Terms</a></li>
+      </ul>
+      <div id="nav-account-area"></div>
+    </div>
+  </nav>
+
+  <main class="section lbp">
+    <div class="section-inner">
+      <div class="section-header">
+        <div class="home-lb-header-left">
+          <h1 class="section-title">Leaderboards</h1>
+          <span class="live-pulse-badge"><span class="live-dot" aria-hidden="true"></span> Live</span>
+        </div>
+        <span class="home-lb-updated" id="lbp-updated"></span>
+      </div>
+      <p class="home-lb-deck">Top 50 players in every game, best score per player. Pick a game below.</p>
+      <div class="games-chips lbp-tabs" id="lbp-tabs" role="tablist"></div>
+      <div class="lbp-panel" id="lbp-panel"><p class="home-lb-loading">Loading…</p></div>
+    </div>
+  </main>
+
+  <div id="auth-modal" class="modal-overlay">
+    <div class="modal"></div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span class="nav-logo">NIKOLYMPIA</span>
+        <p>Free browser games. No installs — we don’t sell your saves.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Play</h4>
+        <ul>
+          <li><a href="index.html#games">All games</a></li>
+          <li><a href="leaderboards.html">Leaderboards</a></li>
+          <li><a href="contact.html">Feedback</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Legal</h4>
+        <ul>
+          <li><a href="privacy.html">Privacy Policy</a></li>
+          <li><a href="terms.html">Terms of Service</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; 2026 Nikolympia Games</span>
+    </div>
+  </footer>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js"></script>
+  <script src="site.js"></script>
+  <script src="leaderboards.js"></script>
+</body>
+</html>

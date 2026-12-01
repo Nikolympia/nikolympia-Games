@@ -4,7 +4,7 @@ const GAMES_DB = {
     name: 'Void Survivors',
     url: 'game.html',
     img: 'void_survivors_cover.png',
-    tags: ['Survival', 'Roguelike', 'Action'],
+    tags: ['Survival', 'Roguelike', 'Action'], cat: 'action',
     desc: 'Survive waves of enemies, grab weapons, evolve them, fight bosses every 10 levels. Global leaderboard included.',
     pitch: 'Survive waves, evolve weapons, fight bosses every 10 levels.',
     sessionHint: '~5–15 min runs · high intensity',
@@ -17,7 +17,7 @@ const GAMES_DB = {
     name: 'Ascension Protocol',
     url: 'ascension.html',
     img: 'ascension_cover.svg',
-    tags: ['Incremental', 'Strategy', 'Idle'],
+    tags: ['Incremental', 'Strategy', 'Idle'], cat: 'idle',
     desc: 'Long-form AI awakening clicker: six phases, five currencies, network map, space colonies, quantum bursts — built for days of progression.',
     pitch: 'Idle clicker with six phases, five currencies, and a real endgame.',
     sessionHint: 'Long sessions · chill grind',
@@ -30,7 +30,7 @@ const GAMES_DB = {
     name: 'Up or Lose',
     url: 'up-or-lose.html',
     img: 'up_or_lose_cover.svg',
-    tags: ['Arcade', 'Platformer', 'Endless'],
+    tags: ['Arcade', 'Platformer', 'Endless'], cat: 'arcade',
     desc: 'Auto-jump vertical climb: moving platforms, boosts, teleports, breakables — don’t fall. Global podium and local best.',
     pitch: 'Auto-jump climb — don’t fall. One more try every time.',
     sessionHint: '~1–3 min runs · quick dopamine',
@@ -43,7 +43,7 @@ const GAMES_DB = {
     name: 'Survival Danmaku',
     url: 'bullet-hell/index.html',
     img: 'bullet_hell_cover.svg',
-    tags: ['Bullet hell', 'Arcade', 'Survival'],
+    tags: ['Bullet hell', 'Arcade', 'Survival'], cat: 'action',
     desc: 'Pure dodge: no shooting. Patterns ramp forever — radial bursts, spirals, aimed shots, waves, and rings. Graze for bonus, Shift to focus.',
     pitch: 'Infinite bullet hell — survive on movement alone.',
     sessionHint: '30s–5m+ · one-hit death',
@@ -51,10 +51,84 @@ const GAMES_DB = {
     bullets: ['Shift = slow + hitbox ring', 'Local best time saved', 'Readable neon bullets on dark field'],
     live: true,
   },
+  'neon-serpent': {
+    id: 'neon-serpent', name: 'Neon Serpent', url: 'games/neon-serpent/', img: 'games/neon-serpent/cover.svg',
+    tags: ['Arcade', 'Classic', 'Action'], cat: 'arcade',
+    desc: 'Snake, evolved: combo chains up to ×6, gold orbs, ghost / magnet / slow-mo power-ups, a dash that hops over hunters, and Classic, Portal and Maze modes.',
+    pitch: 'Snake with combos, power-ups, hunters and a dash.',
+    sessionHint: '~2–8 min runs · 3 modes', vibe: 'quick', live: true, isNew: true,
+  },
+  'stack-storm': {
+    id: 'stack-storm', name: 'Stack Storm', url: 'games/stack-storm/', img: 'games/stack-storm/cover.svg',
+    tags: ['Puzzle', 'Arcade', 'Classic'], cat: 'puzzle',
+    desc: 'Modern falling-block puzzler with hold, ghost piece, 7-bag, T-spins, combos and back-to-back bonuses. Marathon, 2-minute Blitz and rising-garbage Storm modes.',
+    pitch: 'Falling blocks done right — T-spins, Blitz, Storm.',
+    sessionHint: '2 min Blitz → endless Marathon', vibe: 'intense', live: true, isNew: true,
+  },
+  'shatter-break': {
+    id: 'shatter-break', name: 'Shatter Break', url: 'games/shatter-break/', img: 'games/shatter-break/cover.svg',
+    tags: ['Arcade', 'Action', 'Classic'], cat: 'arcade',
+    desc: 'Brick breaker with lasers, fireballs, multiball, catch paddle, TNT and gold bricks, chain multipliers — and a boss fight every 5 stages.',
+    pitch: 'Breakout with lasers, multiball and boss fights.',
+    sessionHint: '~5–15 min · stage by stage', vibe: 'intense', live: true, isNew: true,
+  },
+  'astro-rampage': {
+    id: 'astro-rampage', name: 'Astro Rampage', url: 'games/astro-rampage/', img: 'games/astro-rampage/cover.svg',
+    tags: ['Shooter', 'Action', 'Roguelike'], cat: 'action',
+    desc: 'Twin-stick space shooter: splitting asteroids, chasers, gunners, motherships every 5 waves, and a hangar to buy multishot, drones, shields and bombs between waves.',
+    pitch: 'Twin-stick shooter with an upgrade hangar.',
+    sessionHint: '~5–20 min · wave based', vibe: 'intense', live: true, isNew: true,
+  },
+  'pulse-runner': {
+    id: 'pulse-runner', name: 'Pulse Runner', url: 'games/pulse-runner/', img: 'games/pulse-runner/cover.svg',
+    tags: ['Runner', 'Arcade', 'Endless'], cat: 'arcade',
+    desc: 'Endless neon runner: double jump, slide, stomp drones, dodge saws across five biomes. Three missions per run and a coin shop full of skins.',
+    pitch: 'Endless runner with missions and unlockable skins.',
+    sessionHint: '~1–4 min runs · one more try', vibe: 'quick', live: true, isNew: true,
+  },
+  'fusion-2048': {
+    id: 'fusion-2048', name: 'Fusion 2048', url: 'games/fusion-2048/', img: 'games/fusion-2048/cover.svg',
+    tags: ['Puzzle', 'Casual', 'Classic'], cat: 'puzzle',
+    desc: 'The 2048 merge puzzle with smooth animations, multi-merge combos, undo, Hammer and Swap powers, a 5×5 Mega board and a timed Rush mode.',
+    pitch: '2048 with combos, powers and a Rush mode.',
+    sessionHint: 'Chill · play at your pace', vibe: 'chill', live: true, isNew: true,
+  },
+  'last-bastion': {
+    id: 'last-bastion', name: 'Last Bastion', url: 'games/last-bastion/', img: 'games/last-bastion/cover.svg',
+    tags: ['Strategy', 'Tower defense', 'Endless'], cat: 'strategy',
+    desc: 'Tower defense with six towers (Blaster, Cannon, Frost, Laser, Tesla, Railgun) and four tiers each, seven enemy types, bosses every 10 waves, three maps and 3× speed.',
+    pitch: 'Tower defense: 6 towers, bosses, endless waves.',
+    sessionHint: '~15–40 min · deep strategy', vibe: 'chill', live: true, isNew: true,
+  },
+  'crypt-delver': {
+    id: 'crypt-delver', name: 'Crypt Delver', url: 'games/crypt-delver/', img: 'games/crypt-delver/cover.svg',
+    tags: ['Roguelike', 'Strategy', 'RPG'], cat: 'strategy',
+    desc: 'Turn-based roguelike: procedural floors with fog of war, eleven monsters, weapons and armor, Blast and Blink scrolls, shrines, traps and a boss every 5 floors.',
+    pitch: 'Turn-based dungeon crawl. Permadeath. Loot.',
+    sessionHint: '~10–30 min · think every step', vibe: 'chill', live: true, isNew: true,
+  },
 };
 
 /** Hero shows every live game — fixed order for scanability. */
 const HERO_GAME_ORDER = ['void-survivors', 'up-or-lose', 'ascension-protocol', 'survival-danmaku'];
+
+/** Same list + hash as games/nk-arcade.js so the hub and the game agree on today's 2× XP game. */
+const NK_CATALOG = [
+  'neon-serpent', 'stack-storm', 'shatter-break', 'astro-rampage',
+  'pulse-runner', 'fusion-2048', 'last-bastion', 'crypt-delver',
+];
+function nkDailyFeatured() {
+  const d = new Date().toISOString().slice(0, 10);
+  let h = 0;
+  for (let i = 0; i < d.length; i++) h = (h * 31 + d.charCodeAt(i)) >>> 0;
+  return NK_CATALOG[h % NK_CATALOG.length];
+}
+/** Hero: today's featured game first, then the newest drops. */
+function heroOrder() {
+  const f = nkDailyFeatured();
+  const fresh = ['neon-serpent', 'stack-storm', 'astro-rampage', 'last-bastion', 'shatter-break', 'pulse-runner', 'crypt-delver', 'fusion-2048'];
+  return [f, ...fresh.filter((x) => x !== f)].slice(0, 6);
+}
 
 /** Latest #1 per game for hub cards + hero teaser (updated after each LB fetch). */
 let HUB_LB_TOP = {};
@@ -103,6 +177,38 @@ const HOME_LB_BOARDS = [
       const cs = Number(s) || 0;
       return (cs / 100).toFixed(2) + 's';
     },
+  },
+  {
+    col: 'neon_serpent_leaderboard', title: 'Neon Serpent', href: 'games/neon-serpent/', gid: 'neon-serpent',
+    unit: (s) => formatLbScore(s) + ' pts',
+  },
+  {
+    col: 'stack_storm_leaderboard', title: 'Stack Storm', href: 'games/stack-storm/', gid: 'stack-storm',
+    unit: (s) => formatLbScore(s) + ' pts',
+  },
+  {
+    col: 'shatter_break_leaderboard', title: 'Shatter Break', href: 'games/shatter-break/', gid: 'shatter-break',
+    unit: (s) => formatLbScore(s) + ' pts',
+  },
+  {
+    col: 'astro_rampage_leaderboard', title: 'Astro Rampage', href: 'games/astro-rampage/', gid: 'astro-rampage',
+    unit: (s) => formatLbScore(s) + ' pts',
+  },
+  {
+    col: 'pulse_runner_leaderboard', title: 'Pulse Runner', href: 'games/pulse-runner/', gid: 'pulse-runner',
+    unit: (s) => formatLbScore(s) + ' pts',
+  },
+  {
+    col: 'fusion_2048_leaderboard', title: 'Fusion 2048', href: 'games/fusion-2048/', gid: 'fusion-2048',
+    unit: (s) => formatLbScore(s) + ' pts',
+  },
+  {
+    col: 'last_bastion_leaderboard', title: 'Last Bastion', href: 'games/last-bastion/', gid: 'last-bastion',
+    unit: (s) => formatLbScore(s) + ' pts',
+  },
+  {
+    col: 'crypt_delver_leaderboard', title: 'Crypt Delver', href: 'games/crypt-delver/', gid: 'crypt-delver',
+    unit: (s) => formatLbScore(s) + ' pts',
   },
 ];
 
@@ -163,7 +269,7 @@ function getPersonalBest(gid) {
   if (gid === 'up-or-lose') return readLocalUpOrLoseBest();
   if (gid === 'ascension-protocol') return readLocalAscensionLbBest();
   if (gid === 'survival-danmaku') return readLocalDanmakuBestCentis();
-  return 0;
+  try { return Math.max(0, Number(JSON.parse(localStorage.getItem('nk_best_' + gid) || '0')) || 0); } catch { return 0; }
 }
 
 function renderHomeLbPersonalLine(b) {
@@ -284,13 +390,14 @@ function renderHeroGames() {
     streak >= 2
       ? `<p class="hero-streak-banner" aria-label="Play streak">🔥 <strong>${streak}-day</strong> play streak — don’t break it</p>`
       : '';
-  const cards = HERO_GAME_ORDER.map((id, i) => {
+  const featured = nkDailyFeatured();
+  const cards = heroOrder().map((id, i) => {
     const g = GAMES_DB[id];
     if (!g || !g.live) return '';
     const delay = (i * 0.06).toFixed(2);
     return `<article class="hero-mini-card hero-mini-card--${g.vibe} anim-card" style="animation-delay:${delay}s">
       <a href="${g.url}" class="hero-mini-media" onclick="trackPlay('${g.id}')">
-        <span class="hero-mini-live" aria-hidden="true">LIVE</span>
+        <span class="hero-mini-live" aria-hidden="true">${id === featured ? '2× XP TODAY' : g.isNew ? 'NEW' : 'LIVE'}</span>
         <img src="${g.img}" alt="" width="400" height="225" loading="eager">
       </a>
       <div class="hero-mini-body">
@@ -303,15 +410,16 @@ function renderHeroGames() {
   }).join('');
   slot.innerHTML =
     streakHtml +
-    `<p class="hero-games-label">All live · tap a run</p><div class="hero-games-grid">${cards}</div>`;
+    `<p class="hero-games-label">⭐ Featured today + new drops · tap a run</p><div class="hero-games-grid">${cards}</div>`;
 }
 
 function renderComingSoonRow() {
   const el = document.getElementById('coming-soon-inner');
   if (!el) return;
   el.innerHTML = `
-    <div class="coming-card"><span class="coming-ico" aria-hidden="true">🔮</span><div><strong>Arena drop #4</strong><span>Fast sessions · code name TBA</span></div></div>
-    <div class="coming-card"><span class="coming-ico" aria-hidden="true">🎮</span><div><strong>Experimental modes</strong><span>New rule sets &amp; weekly challenges</span></div></div>`;
+    <div class="coming-card"><span class="coming-ico" aria-hidden="true">🏆</span><div><strong>Weekly challenges</strong><span>Seeded runs · same board for everyone</span></div></div>
+    <div class="coming-card"><span class="coming-ico" aria-hidden="true">⚔️</span><div><strong>Head-to-head</strong><span>Race a friend’s ghost in real time</span></div></div>
+    <div class="coming-card"><span class="coming-ico" aria-hidden="true">🎨</span><div><strong>Arcade cosmetics</strong><span>Unlock themes with your player level</span></div></div>`;
 }
 
 async function fetchAndRenderHomeLb() {
@@ -751,11 +859,93 @@ document.addEventListener('click', e => {
 });
 
 // ─── GAME CARDS ───
+const GAME_FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'new', label: '✨ New' },
+  { id: 'action', label: 'Action' },
+  { id: 'arcade', label: 'Arcade' },
+  { id: 'puzzle', label: 'Puzzle' },
+  { id: 'strategy', label: 'Strategy' },
+  { id: 'idle', label: 'Idle' },
+];
+let gameFilter = 'all';
+let gameSearch = '';
+function filteredGames() {
+  let list = Object.values(GAMES_DB).filter((g) => g.live);
+  if (gameFilter === 'new') list = list.filter((g) => g.isNew);
+  else if (gameFilter !== 'all') list = list.filter((g) => g.cat === gameFilter);
+  if (gameSearch) {
+    const q = gameSearch.toLowerCase();
+    list = list.filter((g) => (g.name + ' ' + g.tags.join(' ') + ' ' + g.desc).toLowerCase().includes(q));
+  }
+  return list;
+}
+function renderGameFilters() {
+  const el = document.getElementById('games-chips');
+  if (!el) return;
+  const all = Object.values(GAMES_DB).filter((g) => g.live);
+  el.innerHTML = GAME_FILTERS.map((f) => {
+    const n = f.id === 'all' ? all.length : f.id === 'new' ? all.filter((g) => g.isNew).length : all.filter((g) => g.cat === f.id).length;
+    if (!n) return '';
+    return `<button type="button" class="games-chip${gameFilter === f.id ? ' active' : ''}" data-filter="${f.id}">${f.label} <span>${n}</span></button>`;
+  }).join('');
+  el.querySelectorAll('.games-chip').forEach((b) => b.addEventListener('click', () => { gameFilter = b.dataset.filter; renderAllGamesGrid(); }));
+  const search = document.getElementById('games-search');
+  if (search && !search.dataset.bound) {
+    search.dataset.bound = '1';
+    search.addEventListener('input', () => { gameSearch = search.value.trim(); renderAllGamesGrid(); });
+  }
+}
 function renderAllGamesGrid() {
   const allEl = document.getElementById('all-games-grid');
   if (!allEl) return;
-  const liveGames = Object.values(GAMES_DB).filter((g) => g.live);
-  allEl.innerHTML = liveGames.map((g, i) => renderGameCard(g, { cardIndex: i })).join('');
+  renderGameFilters();
+  const list = filteredGames();
+  allEl.innerHTML = list.length
+    ? list.map((g, i) => renderGameCard(g, { cardIndex: i })).join('')
+    : '<p class="games-empty">No games match that — try another filter.</p>';
+}
+
+// ─── ARCADE PROFILE (XP / level / achievements, written by games/nk-arcade.js) ───
+const ACH_TOTALS = { 'neon-serpent': 11, 'stack-storm': 11, 'shatter-break': 10, 'astro-rampage': 10, 'pulse-runner': 10, 'fusion-2048': 10, 'last-bastion': 10, 'crypt-delver': 10 };
+const LEVEL_TITLES = [[1, 'Rookie'], [5, 'Challenger'], [10, 'Contender'], [15, 'Elite'], [25, 'Champion'], [40, 'Legend'], [60, 'Mythic']];
+function nkLevel(xp) { return Math.floor(Math.sqrt(xp / 60)) + 1; }
+function nkXpFor(lv) { return (lv - 1) * (lv - 1) * 60; }
+function renderProfileCard() {
+  const el = document.getElementById('nk-profile-card');
+  if (!el) return;
+  let p = {}, ach = {};
+  try { p = JSON.parse(localStorage.getItem('nk_profile') || '{}') || {}; } catch {}
+  try { ach = JSON.parse(localStorage.getItem('nk_ach') || '{}') || {}; } catch {}
+  const xp = Number(p.xp) || 0;
+  const lv = nkLevel(xp);
+  const lo = nkXpFor(lv), hi = nkXpFor(lv + 1);
+  const pct = Math.max(0, Math.min(100, ((xp - lo) / (hi - lo)) * 100));
+  const title = LEVEL_TITLES.filter(([l]) => lv >= l).pop()[1];
+  const achGot = Object.values(ach).reduce((n, g) => n + Object.keys(g || {}).length, 0);
+  const achTotal = Object.values(ACH_TOTALS).reduce((a, b) => a + b, 0);
+  const games = p.games || {};
+  const played = Object.keys(games).filter((k) => GAMES_DB[k]);
+  const fav = played.sort((a, b) => (games[b].plays || 0) - (games[a].plays || 0))[0];
+  const mins = Math.floor((Number(p.seconds) || 0) / 60);
+  const f = GAMES_DB[nkDailyFeatured()];
+  const name = (() => { try { return JSON.parse(localStorage.getItem('nk_player_name') || '""'); } catch { return ''; } })();
+  el.innerHTML = `
+    <div class="pc-main">
+      <div class="pc-badge" aria-hidden="true"><span>${lv}</span><small>LVL</small></div>
+      <div class="pc-body">
+        <p class="pc-name">${escapeHtml(name || 'Guest player')} <span class="pc-title">${title}</span></p>
+        <div class="pc-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
+        <p class="pc-sub">${Math.floor(xp).toLocaleString()} XP · ${Math.max(0, hi - Math.floor(xp)).toLocaleString()} XP to level ${lv + 1}</p>
+      </div>
+    </div>
+    <div class="pc-stats">
+      <div><b>${(p.plays || 0).toLocaleString()}</b><span>Runs</span></div>
+      <div><b>${mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm' : mins + 'm'}</b><span>Played</span></div>
+      <div><b>${achGot}/${achTotal}</b><span>Achievements</span></div>
+      <div><b>${fav ? escapeHtml(GAMES_DB[fav].name) : '—'}</b><span>Most played</span></div>
+    </div>
+    ${f ? `<a class="pc-featured" href="${f.url}" onclick="trackPlay('${f.id}')"><span>⭐ Today's featured game</span><strong>${f.name}</strong><em>2× XP all day</em></a>` : ''}`;
 }
 
 function renderGameCard(game, opts = {}) {
@@ -778,7 +968,7 @@ function renderGameCard(game, opts = {}) {
   const comp = renderGameCompetitionHtml(game.id);
   return `<div class="game-card game-card--${vibe} anim-card"${delayAttr}>
     <div class="game-card-media">
-      <span class="game-card-live-pill" aria-hidden="true">LIVE</span>
+      <span class="game-card-live-pill${game.isNew ? ' is-new' : ''}" aria-hidden="true">${game.id === nkDailyFeatured() ? '⭐ 2× XP' : game.isNew ? 'NEW' : 'LIVE'}</span>
       <img src="${game.img}" alt="${game.name}" class="game-card-img" loading="lazy">
     </div>
     <div class="game-card-body">
@@ -811,6 +1001,7 @@ async function handleLike(gameId, btn) {
 // ─── RENDER SECTIONS ───
 function renderSections() {
   renderHeroGames();
+  renderProfileCard();
   renderComingSoonRow();
   syncRetentionStrip();
   fetchAndRenderHomeLb();

@@ -1,0 +1,119 @@
+/* Nikolympia Arcade shell — shared by every game in /games/ */
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;background:#060a0e;color:#e8f1f4;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+#nk-root{--nk-accent:#2ec4b6;--nk-accent2:#f4a261;--bg:#060a0e;--panel:rgba(12,18,24,.94);--border:rgba(255,255,255,.08);--dim:rgba(232,241,244,.58);
+  position:fixed;inset:0;display:flex;flex-direction:column;
+  background:radial-gradient(1200px 600px at 50% -10%,color-mix(in srgb,var(--nk-accent) 16%,transparent),transparent 70%),#060a0e}
+.nk-hidden{display:none!important}
+.nk-dim{color:var(--dim)}
+
+/* Top bar */
+.nk-top{display:flex;align-items:center;gap:.8rem;padding:.45rem .8rem;border-bottom:1px solid var(--border);background:rgba(6,10,14,.85);backdrop-filter:blur(10px);min-height:46px;z-index:5}
+.nk-back{color:var(--dim);text-decoration:none;font-weight:700;font-size:.9rem;padding:.3rem .6rem;border-radius:8px;border:1px solid var(--border)}
+.nk-back:hover{color:#fff;border-color:var(--nk-accent)}
+.nk-top-title{font-weight:900;letter-spacing:.04em;font-size:1rem;white-space:nowrap;color:var(--nk-accent)}
+.nk-featured{font-size:.65rem;font-weight:800;background:linear-gradient(90deg,#fbbf24,#f97316);color:#1a1000;padding:.15rem .45rem;border-radius:99px;margin-left:.4rem;vertical-align:middle;letter-spacing:.02em}
+.nk-top-hud{flex:1;display:flex;gap:1rem;justify-content:center;font-weight:700;font-size:.9rem;font-variant-numeric:tabular-nums;overflow:hidden;white-space:nowrap}
+.nk-top-hud b{color:var(--nk-accent2)}
+.nk-top-hud .nk-h{display:inline-flex;gap:.35rem;align-items:baseline}
+.nk-top-hud .nk-h span{color:var(--dim);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em}
+.nk-top-actions{display:flex;gap:.4rem;align-items:center}
+.nk-lv{font-size:.72rem;font-weight:800;padding:.2rem .5rem;border-radius:99px;background:color-mix(in srgb,var(--nk-accent) 18%,transparent);color:var(--nk-accent);border:1px solid color-mix(in srgb,var(--nk-accent) 40%,transparent)}
+.nk-icon-btn{background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:8px;width:34px;height:32px;font-size:.85rem}
+.nk-icon-btn:hover{border-color:var(--nk-accent)}
+
+/* Stage */
+.nk-stage{position:relative;flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:0}
+#nk-canvas{display:block;border-radius:6px;box-shadow:0 0 0 1px var(--border),0 20px 60px rgba(0,0,0,.6);touch-action:none;background:#05080c}
+
+/* Overlays */
+.nk-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:1rem;background:rgba(3,6,9,.72);backdrop-filter:blur(6px);z-index:10;overflow:auto}
+.nk-card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:1.4rem 1.5rem;width:min(420px,100%);box-shadow:0 30px 80px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:.6rem;text-align:center;margin:auto;animation:nkPop .25s ease-out}
+.nk-card-wide{width:min(940px,100%);text-align:left}
+@keyframes nkPop{from{transform:scale(.96);opacity:0}to{transform:none;opacity:1}}
+.nk-menu-head{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}
+.nk-title{font-size:clamp(1.8rem,4vw,2.8rem);font-weight:900;letter-spacing:.02em;line-height:1.05;background:linear-gradient(90deg,var(--nk-accent),var(--nk-accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.nk-tagline{color:var(--dim);margin-top:.3rem}
+.nk-best-box{display:flex;flex-direction:column;align-items:flex-end;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:12px;padding:.5rem .9rem}
+.nk-best-box span{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
+.nk-best-box strong{font-size:1.3rem;color:var(--nk-accent2)}
+.nk-best-box em{font-size:.72rem;color:var(--dim);font-style:normal}
+.nk-menu-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:1.2rem;margin-top:.6rem}
+@media (max-width:720px){.nk-menu-grid{grid-template-columns:1fr}.nk-top-hud{font-size:.78rem;gap:.6rem}.nk-back span,.nk-top-title{display:none}}
+.nk-menu-left{display:flex;flex-direction:column;gap:.55rem}
+.nk-label{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);font-weight:700}
+.nk-input{background:rgba(0,0,0,.35);border:1px solid var(--border);border-radius:10px;padding:.65rem .8rem;color:#fff;font-size:1rem;outline:none}
+.nk-input:focus{border-color:var(--nk-accent)}
+.nk-mode-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.4rem;margin-top:.3rem}
+.nk-mode{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:10px;padding:.45rem .55rem;text-align:left;display:flex;flex-direction:column}
+.nk-mode small{color:var(--dim);font-size:.68rem;line-height:1.25}
+.nk-mode.active{border-color:var(--nk-accent);background:color-mix(in srgb,var(--nk-accent) 14%,transparent)}
+.nk-btn{background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:12px;padding:.7rem 1rem;font-weight:800;font-size:1rem;transition:transform .1s,border-color .15s}
+.nk-btn:hover{border-color:var(--nk-accent);transform:translateY(-1px)}
+.nk-btn-main{background:linear-gradient(90deg,var(--nk-accent),color-mix(in srgb,var(--nk-accent) 60%,var(--nk-accent2)));color:#041014;border:none;font-size:1.1rem;box-shadow:0 8px 30px color-mix(in srgb,var(--nk-accent) 35%,transparent)}
+.nk-btn-ghost{background:transparent}
+.nk-controls{font-size:.8rem;color:var(--dim)}
+.nk-hint{font-size:.75rem;color:var(--dim)}
+.nk-h2{font-size:1.6rem;font-weight:900}
+.nk-profile{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:12px;padding:.6rem .75rem;display:flex;flex-direction:column;gap:.35rem;font-size:.85rem}
+.nk-prof-row{display:flex;justify-content:space-between;gap:.5rem}
+.nk-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.nk-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--nk-accent),var(--nk-accent2));border-radius:99px;transition:width .6s}
+.nk-feat-note{font-size:.78rem;color:#fbbf24}
+
+.nk-tabs{display:flex;gap:.3rem;border-bottom:1px solid var(--border);margin-bottom:.5rem}
+.nk-tab{background:none;border:none;padding:.5rem .7rem;font-weight:700;font-size:.85rem;color:var(--dim);border-bottom:2px solid transparent}
+.nk-tab.active{color:#fff;border-bottom-color:var(--nk-accent)}
+.nk-tab-body{max-height:min(46vh,380px);overflow:auto;padding-right:.2rem}
+.nk-lb-list{list-style:none;display:flex;flex-direction:column;gap:.25rem}
+.nk-lb-list li{display:grid;grid-template-columns:2.2rem 1fr auto;align-items:center;gap:.5rem;padding:.38rem .55rem;border-radius:8px;background:rgba(255,255,255,.025);font-size:.9rem}
+.nk-lb-list li.top{background:color-mix(in srgb,var(--nk-accent2) 10%,transparent)}
+.nk-lb-list li.me{outline:1px solid var(--nk-accent);background:color-mix(in srgb,var(--nk-accent) 14%,transparent)}
+.nk-rk{font-weight:900;text-align:center;color:var(--dim)}
+.nk-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.nk-nm small{display:block;font-weight:400;font-size:.7rem;color:var(--dim)}
+.nk-sc{font-weight:800;color:var(--nk-accent2);font-variant-numeric:tabular-nums}
+.nk-lb-empty{color:var(--dim);padding:1rem 0}
+.nk-how{padding-left:1.1rem;display:flex;flex-direction:column;gap:.4rem;font-size:.9rem;color:#cfe0e6}
+.nk-how b{color:var(--nk-accent)}
+.nk-ach{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
+@media (max-width:500px){.nk-ach{grid-template-columns:1fr}}
+.nk-ach-item{display:flex;gap:.5rem;align-items:center;padding:.45rem .55rem;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid var(--border);opacity:.55}
+.nk-ach-item.got{opacity:1;border-color:color-mix(in srgb,#fbbf24 50%,transparent);background:rgba(251,191,36,.07)}
+.nk-ach-item small{display:block;color:var(--dim);font-size:.72rem;line-height:1.25}
+.nk-ach-ico{font-size:1.2rem}
+
+/* Game over */
+.nk-final{font-size:2.6rem;font-weight:900;color:var(--nk-accent2);line-height:1.1}
+.nk-newbest{color:#fbbf24;font-weight:900;letter-spacing:.06em;animation:nkPulse 1s infinite alternate}
+@keyframes nkPulse{from{opacity:.6;transform:scale(.98)}to{opacity:1;transform:scale(1.03)}}
+.nk-stats{display:grid;grid-template-columns:1fr 1fr;gap:.35rem;text-align:left}
+.nk-stats div{background:rgba(255,255,255,.04);border-radius:8px;padding:.35rem .55rem;display:flex;justify-content:space-between;gap:.4rem;font-size:.85rem}
+.nk-stats span{color:var(--dim)}
+.nk-xp{display:flex;flex-direction:column;gap:.3rem;font-size:.85rem;text-align:left}
+.nk-submit{font-size:.85rem;min-height:1.2em}
+.nk-over-btns{display:grid;grid-template-columns:1.4fr 1fr;gap:.5rem}
+
+/* Toasts */
+.nk-toasts{position:absolute;top:.8rem;right:.8rem;display:flex;flex-direction:column;gap:.4rem;z-index:30;pointer-events:none;max-width:300px}
+.nk-toast{background:rgba(12,18,24,.96);border:1px solid var(--border);border-left:3px solid var(--nk-accent);border-radius:10px;padding:.55rem .75rem;font-size:.85rem;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:nkIn .3s ease-out;transition:opacity .4s,transform .4s}
+.nk-toast small{color:var(--dim)}
+.nk-toast em{color:#fbbf24;font-style:normal;font-weight:800;font-size:.75rem}
+.nk-toast.out{opacity:0;transform:translateX(20px)}
+.nk-toast-ach{border-left-color:#fbbf24}
+.nk-toast-lv{border-left-color:#a78bfa}
+@keyframes nkIn{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+
+/* Touch controls */
+.nk-touch{position:absolute;inset:auto 0 0 0;display:none;justify-content:space-between;padding:.6rem;pointer-events:none;z-index:4}
+#nk-root.nk-playing .nk-touch{display:flex}
+@media (hover:hover) and (pointer:fine){#nk-root.nk-playing .nk-touch{display:none}}
+.nk-tpad{display:flex;gap:.5rem;pointer-events:auto;flex-wrap:wrap;max-width:50%}
+.nk-tpad.right{justify-content:flex-end;margin-left:auto}
+.nk-tbtn{width:62px;height:62px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);font-size:1.3rem;font-weight:900;touch-action:none;user-select:none;-webkit-user-select:none}
+.nk-tbtn.on{background:color-mix(in srgb,var(--nk-accent) 40%,transparent)}
+.nk-tbtn.wide{width:84px;border-radius:18px}
+
+/* In-game side panel (used by some games) */
+.nk-side{position:absolute;right:.6rem;top:.6rem;z-index:3}

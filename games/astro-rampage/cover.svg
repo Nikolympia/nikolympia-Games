@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 225" width="400" height="225">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="80%"><stop offset="0" stop-color="#a78bfa" stop-opacity=".35"/><stop offset=".6" stop-color="#0a0f18"/><stop offset="1" stop-color="#05070b"/></radialGradient>
+    <linearGradient id="t" x1="0" x2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#fde047"/></linearGradient>
+    <filter id="g"><feGaussianBlur stdDeviation="2.2" result="x"/><feMerge><feMergeNode in="x"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="400" height="225" fill="url(#bg)"/>
+  <g opacity=".12" stroke="#a78bfa"><path d="M0 0V225"/><path d="M25 0V225"/><path d="M50 0V225"/><path d="M75 0V225"/><path d="M100 0V225"/><path d="M125 0V225"/><path d="M150 0V225"/><path d="M175 0V225"/><path d="M200 0V225"/><path d="M225 0V225"/><path d="M250 0V225"/><path d="M275 0V225"/><path d="M300 0V225"/><path d="M325 0V225"/><path d="M350 0V225"/><path d="M375 0V225"/><path d="M400 0V225"/><path d="M0 0H400"/><path d="M0 25H400"/><path d="M0 50H400"/><path d="M0 75H400"/><path d="M0 100H400"/><path d="M0 125H400"/><path d="M0 150H400"/><path d="M0 175H400"/><path d="M0 200H400"/><path d="M0 225H400"/></g>
+  <g filter="url(#g)"><path d="M200 60 L178 118 L200 106 L222 118Z" fill="#e0e7ff"/><ellipse cx="300" cy="60" rx="50" ry="20" fill="#312e81" stroke="#a78bfa" stroke-width="2"/><polygon points="90,70 110,60 125,75 115,95 92,92" fill="#475569" stroke="#94a3b8"/><circle cx="200" cy="40" r="3" fill="#fde047"/><circle cx="210" cy="25" r="3" fill="#fde047"/><circle cx="190" cy="25" r="3" fill="#fde047"/><circle cx="290" cy="100" r="5" fill="#f87171"/></g>
+  <text x="200" y="182" text-anchor="middle" font-family="system-ui,Segoe UI,sans-serif" font-size="30" font-weight="900" fill="url(#t)" filter="url(#g)" letter-spacing="1">ASTRO RAMPAGE</text>
+  <text x="200" y="208" text-anchor="middle" font-family="Consolas,monospace" font-size="10" fill="#fff" opacity=".7" letter-spacing="2">WAVES · HANGAR · MOTHERSHIPS</text>
+</svg>

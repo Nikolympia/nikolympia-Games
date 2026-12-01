@@ -12,6 +12,9 @@
 //   4. Collection is created automatically on first player upload; fields: name, score,
 //      seconds, text, createdAt (serverTimestamp).
 //
+// ARCADE UPDATE (8 new games in /games/): the `{board}` block below covers all
+// eight new leaderboards. Paste the whole file into Rules → Publish once.
+//
 // ═══════════════════════════════════════════════════════════════════════════
 
 rules_version = '2';
@@ -83,6 +86,35 @@ service cloud.firestore {
         && request.resource.data.seconds < 10000000
         && request.resource.data.text is string
         && request.resource.data.text.size() <= 40;
+      allow update, delete: if false;
+    }
+
+    // ── Arcade games (games/*/) — one collection per game, same entry shape ──
+    // name ≤ 24 chars, score int, seconds int, text ≤ 40 chars, createdAt timestamp.
+    match /{board}/{entryId} {
+      allow read: if board in [
+        'neon_serpent_leaderboard', 'stack_storm_leaderboard', 'shatter_break_leaderboard',
+        'astro_rampage_leaderboard', 'pulse_runner_leaderboard', 'fusion_2048_leaderboard',
+        'last_bastion_leaderboard', 'crypt_delver_leaderboard'
+      ];
+      allow create: if board in [
+          'neon_serpent_leaderboard', 'stack_storm_leaderboard', 'shatter_break_leaderboard',
+          'astro_rampage_leaderboard', 'pulse_runner_leaderboard', 'fusion_2048_leaderboard',
+          'last_bastion_leaderboard', 'crypt_delver_leaderboard'
+        ]
+        && request.resource.data.keys().hasOnly(['name', 'score', 'seconds', 'text', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 24
+        && request.resource.data.score is int
+        && request.resource.data.score >= 0
+        && request.resource.data.score < 2000000000
+        && request.resource.data.seconds is int
+        && request.resource.data.seconds >= 0
+        && request.resource.data.seconds < 10000000
+        && request.resource.data.text is string
+        && request.resource.data.text.size() <= 40
+        && request.resource.data.createdAt == request.time;
       allow update, delete: if false;
     }
 
