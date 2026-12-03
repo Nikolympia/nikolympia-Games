@@ -127,3 +127,5 @@ button{font:inherit;color:inherit;cursor:pointer}
 .nk-load3d i{display:block;width:120px;height:5px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
 .nk-load3d i b{display:block;height:100%;width:0;background:var(--nk-accent,#2ec4b6);transition:width .2s}
 .nk-load3d.done{opacity:0;pointer-events:none}
+
+.nk-btn-main.nk-loading{opacity:1;cursor:wait;background:linear-gradient(90deg,var(--nk-accent,#2ec4b6) var(--nk-load,0%),rgba(255,255,255,.12) var(--nk-load,0%));color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}

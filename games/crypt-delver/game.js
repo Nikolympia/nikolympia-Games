@@ -520,6 +520,7 @@ import NK3D from '../nk3d.js';
     S3 = { sc, walls, floors, torch, hero, flame, wallTiles: [], floorTiles: [], level: new TH.Group(), mons: new Map(), items: new Map(), lights: [] };
     sc.add(S3.level);
   }
+  const TW = (x, y, h, M) => { const v = V.toWorld(x * T + T / 2, y * T + T / 2, h); M.makeTranslation(v.x, v.y, v.z); return M; };
   function buildLevel() {
     const S = S3; builtFloor = floor;
     while (S.level.children.length) S.level.remove(S.level.children[0]);
@@ -532,8 +533,8 @@ import NK3D from '../nk3d.js';
       if (map[y][x] === 0) { S.floorTiles.push([x, y]); }
       else if (neighborsFloor(x, y)) S.wallTiles.push([x, y]);
     }
-    S.floorTiles.forEach(([x, y], i) => { M.makeTranslation(x - MW / 2 + 0.5, -0.05, y - MH / 2 + 0.5); S.floors.setMatrixAt(i, M); });
-    S.wallTiles.forEach(([x, y], i) => { M.makeTranslation(x - MW / 2 + 0.5, 0.55, y - MH / 2 + 0.5); S.walls.setMatrixAt(i, M); });
+    S.floorTiles.forEach(([x, y], i) => { S.floors.setMatrixAt(i, TW(x, y, -0.05, M)); });
+    S.wallTiles.forEach(([x, y], i) => { S.walls.setMatrixAt(i, TW(x, y, 0.55, M)); });
     S.floors.count = S.floorTiles.length; S.walls.count = S.wallTiles.length;
     S.floors.instanceMatrix.needsUpdate = S.walls.instanceMatrix.needsUpdate = true;
     // stairs: a dark shaft with glowing rim
@@ -651,8 +652,8 @@ import NK3D from '../nk3d.js';
     const C = S.col || (S.col = new TH.Color());
     const bright = (x, y) => (!seen[y][x] ? 0 : vis[y][x] ? 1 : 0.16);
     const M = S.m || (S.m = new TH.Matrix4());
-    S.floorTiles.forEach(([x, y], i) => { const b = bright(x, y); C.setRGB(b, b, b); S.floors.setColorAt(i, C); M.makeTranslation(x - MW / 2 + 0.5, b ? -0.05 : -50, y - MH / 2 + 0.5); S.floors.setMatrixAt(i, M); });
-    S.wallTiles.forEach(([x, y], i) => { const b = bright(x, y); C.setRGB(b, b, b); S.walls.setColorAt(i, C); M.makeTranslation(x - MW / 2 + 0.5, b ? 0.55 : -50, y - MH / 2 + 0.5); S.walls.setMatrixAt(i, M); });
+    S.floorTiles.forEach(([x, y], i) => { const b = bright(x, y); C.setRGB(b, b, b); S.floors.setColorAt(i, C); S.floors.setMatrixAt(i, TW(x, y, b ? -0.05 : -50, M)); });
+    S.wallTiles.forEach(([x, y], i) => { const b = bright(x, y); C.setRGB(b, b, b); S.walls.setColorAt(i, C); S.walls.setMatrixAt(i, TW(x, y, b ? 0.55 : -50, M)); });
     S.floors.instanceColor.needsUpdate = S.walls.instanceColor.needsUpdate = S.floors.instanceMatrix.needsUpdate = S.walls.instanceMatrix.needsUpdate = true;
     for (const ch of S.level.children) { if (ch.tile) ch.visible = vis[ch.tile[1]][ch.tile[0]]; }
     S.stairs.visible = seen[stairs.y][stairs.x]; S.stairs.glow.intensity = bossAlive ? 0 : 3 + Math.sin(now * 3);

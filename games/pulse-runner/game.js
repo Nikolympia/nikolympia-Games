@@ -287,7 +287,7 @@ import NK3D from '../nk3d.js';
     const slabs = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), groundMats[0], 24); slabs.receiveShadow = true; slabs.count = 0; slabs.frustumCulled = false; sc.add(slabs);
     const edgeMat = new T.MeshStandardMaterial({ color: 0x050505, emissive: THEME[0].light, emissiveIntensity: 2 });
     const edges = new T.InstancedMesh(new T.BoxGeometry(1, 0.04, 0.05), edgeMat, 24); edges.count = 0; edges.frustumCulled = false; sc.add(edges);
-    const underMat = new T.MeshStandardMaterial({ color: 0x000000, emissive: THEME[0].under, emissiveIntensity: 0.45 });
+    const underMat = new T.MeshStandardMaterial({ color: 0x000000, emissive: THEME[0].under, emissiveIntensity: 0.15 });
     const lavaMat = V.mat('lava', { size: 3, emissive: 0xffffff, emissiveIntensity: 1.6, emissiveMap: true });
     const under = new T.Mesh(new T.PlaneGeometry(200, 5), underMat); under.rotation.x = -Math.PI / 2; under.position.set(0, -3.1, -1.2); sc.add(under);
     const pitWall = new T.Mesh(new T.PlaneGeometry(200, 2.6), new T.MeshStandardMaterial({ color: 0x0b0d12, roughness: 1 })); pitWall.position.set(0, -1.3, -4.2); sc.add(pitWall);

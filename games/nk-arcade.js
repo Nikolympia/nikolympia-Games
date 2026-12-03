@@ -640,7 +640,24 @@
     };
 
     let runStart = 0;
+    // 3D games: Play stays locked until the 3D world has loaded (no dying behind a loading screen).
+    A.ready3d = !three;
+    A.load3dProgress = function (k) {
+      if (A.ready3d) return;
+      const b = $('#nk-play'); if (!b) return;
+      b.disabled = true; b.classList.add('nk-loading');
+      b.innerHTML = `Loading 3D… ${Math.round(k * 100)}%`;
+      b.style.setProperty('--nk-load', Math.round(k * 100) + '%');
+    };
+    A.mark3dReady = function () {
+      A.ready3d = true;
+      const b = $('#nk-play'); if (!b) return;
+      b.disabled = false; b.classList.remove('nk-loading'); b.innerHTML = '&#9654; Play';
+      if (A.pendingStart) { A.pendingStart = false; A.start(); }
+    };
+    if (three) setTimeout(() => A.load3dProgress(0), 0);
     A.start = function () {
+      if (!A.ready3d) { A.pendingStart = true; return; }
       const nm = sanitizeName($('#nk-name').value);
       if (nm) lsSet('nk_player_name', nm);
       audio();

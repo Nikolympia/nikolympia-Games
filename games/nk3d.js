@@ -40,7 +40,7 @@ Object.assign(PBR, {
   waternormal: { normal: AS + 'tex/water_normal.jpg', size: 4 },
 });
 const MODELS = {
-  soldier: BASE + 'strike/assets/models/soldier.glb',
+  soldier: AS + 'models/soldier.glb',
   xbot: AS + 'models/xbot.glb', robot: AS + 'models/robot.glb', horse: AS + 'models/horse.glb', fox: AS + 'models/fox.glb',
   parrot: AS + 'models/parrot.glb',
   avocado: AS + 'models/avocado.glb', lantern: AS + 'models/lantern.glb', skull: AS + 'models/skull.glb', coals: AS + 'models/potofcoals.glb',
@@ -90,6 +90,7 @@ export async function setup(A, o = {}) {
   pill.innerHTML = '<span>Loading 3D</span><i><b></b></i>';
   stage.appendChild(pill);
   const mgr = new THREE.LoadingManager();
+  const report = (k) => { pill.querySelector('b').style.width = Math.round(k * 100) + '%'; if (A.load3dProgress) A.load3dProgress(Math.min(0.99, k)); };
   mgr.onProgress = (_u, done, total) => { pill.querySelector('b').style.width = Math.round(done / total * 100) + '%'; };
 
   const V = {
@@ -486,12 +487,15 @@ export async function setup(A, o = {}) {
     g.__skinned = sk; loaded[n] = g;
   }).catch((e) => console.warn('[NK3D] model failed', n, e)));
   for (const k of o.textures || []) { const d = PBR[k]; if (d) for (const f of ['color', 'normal', 'rough', 'bump']) if (d[f]) loadTex(d[f], f === 'color'); }
+  // Only the sky and models block start-up; textures stream in while you play.
+  let doneJobs = 0;
+  jobs.forEach((j) => j.then(() => { doneJobs++; report(doneJobs / jobs.length * 0.95); }, () => {}));
   try { await Promise.all(jobs); } catch (e) { console.warn('[NK3D] load issue', e); }
-  await new Promise((r) => { if (mgr.itemsLoaded >= mgr.itemsTotal) r(); else { const prev = mgr.onLoad; mgr.onLoad = () => { if (prev) prev(); r(); }; setTimeout(r, 15000); } });
   pill.classList.add('done'); setTimeout(() => pill.remove(), 600);
   V.ready = true;
   A.V3 = V;
   resize();
+  if (A.mark3dReady) setTimeout(() => A.mark3dReady(), 0);
   return V;
 }
 
