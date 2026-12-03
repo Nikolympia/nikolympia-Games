@@ -497,7 +497,7 @@ import NK3D from '../nk3d.js';
   NK3D.setup(A, {
     unit: T, hdr: 'st_fagans_interior', bg: 'none', bgColor: 0x040306, envIntensity: 0.12, exposure: 1.15,
     sun: 0, hemi: 0.08, hemiSky: 0x6b5a8a, hemiGround: 0x0a0806,
-    camera: { tilt: 30, margin: 1.0, fov: 40 },
+    camera: { tilt: 14, margin: 1.0, fov: 40 },
     bloom: { strength: 0.5, radius: 0.5, threshold: 0.85 },
     textures: ['brick', 'cobble', 'sandstone', 'rust'],
     models: ['soldier', 'xbot', 'robot', 'fox', 'parrot', 'skull', 'lantern', 'coals', 'bottle', 'coin'],
@@ -509,7 +509,7 @@ import NK3D from '../nk3d.js';
     V.follow = true;
     const wallMat = V.mat('brick', { color: 0xb8aa98, roughness: 0.95 }); V.worldUV(wallMat, 1.6);
     const floorMat = V.mat('cobble', { color: 0x9d9488, roughness: 0.9 }); V.worldUV(floorMat, 1.4);
-    const walls = new TH.InstancedMesh(new TH.BoxGeometry(1, 1.1, 1), wallMat, MW * MH); walls.castShadow = walls.receiveShadow = true; walls.frustumCulled = false; walls.count = 0;
+    const walls = new TH.InstancedMesh(new TH.BoxGeometry(1, 0.7, 1), wallMat, MW * MH); walls.castShadow = walls.receiveShadow = true; walls.frustumCulled = false; walls.count = 0;
     walls.instanceColor = new TH.InstancedBufferAttribute(new Float32Array(MW * MH * 3), 3); sc.add(walls);
     const floors = new TH.InstancedMesh(new TH.BoxGeometry(1, 0.1, 1), floorMat, MW * MH); floors.receiveShadow = true; floors.frustumCulled = false; floors.count = 0;
     floors.instanceColor = new TH.InstancedBufferAttribute(new Float32Array(MW * MH * 3), 3); sc.add(floors);
@@ -534,7 +534,7 @@ import NK3D from '../nk3d.js';
       else if (neighborsFloor(x, y)) S.wallTiles.push([x, y]);
     }
     S.floorTiles.forEach(([x, y], i) => { S.floors.setMatrixAt(i, TW(x, y, -0.05, M)); });
-    S.wallTiles.forEach(([x, y], i) => { S.walls.setMatrixAt(i, TW(x, y, 0.55, M)); });
+    S.wallTiles.forEach(([x, y], i) => { S.walls.setMatrixAt(i, TW(x, y, 0.35, M)); });
     S.floors.count = S.floorTiles.length; S.walls.count = S.wallTiles.length;
     S.floors.instanceMatrix.needsUpdate = S.walls.instanceMatrix.needsUpdate = true;
     // stairs: a dark shaft with glowing rim
@@ -557,7 +557,7 @@ import NK3D from '../nk3d.js';
     let lanterns = 0;
     for (const [x, y] of S.wallTiles) {
       if (lanterns < 5 && at(x, y + 1) === 0 && r() < 0.08) {
-        const ln = V.model('lantern', { height: 0.45 }); ln.root.position.set(0, 0.6, 0.62); const g = new TH.Group(); g.add(ln.root);
+        const ln = V.model('lantern', { height: 0.45 }); ln.root.position.set(0, 0.45, 0.62); const g = new TH.Group(); g.add(ln.root);
         const l = new TH.PointLight(0xffc27a, 3, 4, 2); l.position.set(0, 0.85, 0.75); g.add(l); g.light = l;
         V.toWorld(x * T + T / 2, y * T + T / 2, 0, g.position); S.level.add(g); lanterns++;
       }
@@ -624,7 +624,7 @@ import NK3D from '../nk3d.js';
         for (let y = -3; y <= 3; y++) for (let x = -4; x <= 4; x++) cells.push([x, y, Math.abs(x) === 4 || Math.abs(y) === 3]);
         const fl = new TH.InstancedMesh(S3.floors.geometry, S3.floors.material, cells.length), wl = new TH.InstancedMesh(S3.walls.geometry, S3.walls.material, cells.length);
         let nf = 0, nw = 0;
-        for (const [x, y, wall] of cells) { if (wall && y < 3) { Mx.makeTranslation(x, 0.55, y); wl.setMatrixAt(nw++, Mx); } else { Mx.makeTranslation(x, -0.05, y); fl.setMatrixAt(nf++, Mx); } }
+        for (const [x, y, wall] of cells) { if (wall && y < 3) { Mx.makeTranslation(x, 0.35, y); wl.setMatrixAt(nw++, Mx); } else { Mx.makeTranslation(x, -0.05, y); fl.setMatrixAt(nf++, Mx); } }
         fl.count = nf; wl.count = nw; fl.receiveShadow = wl.receiveShadow = wl.castShadow = true;
         g.add(fl, wl);
         for (const [x, z, r] of [[-2, -1, 0.5], [2.4, 1.2, 2], [1.5, -1.8, 4]]) { const sk = V.model('skull', { size: 0.24 }); sk.root.position.set(x, 0, z); sk.root.rotation.y = r; g.add(sk.root); }
@@ -653,7 +653,7 @@ import NK3D from '../nk3d.js';
     const bright = (x, y) => (!seen[y][x] ? 0 : vis[y][x] ? 1 : 0.16);
     const M = S.m || (S.m = new TH.Matrix4());
     S.floorTiles.forEach(([x, y], i) => { const b = bright(x, y); C.setRGB(b, b, b); S.floors.setColorAt(i, C); S.floors.setMatrixAt(i, TW(x, y, b ? -0.05 : -50, M)); });
-    S.wallTiles.forEach(([x, y], i) => { const b = bright(x, y); C.setRGB(b, b, b); S.walls.setColorAt(i, C); S.walls.setMatrixAt(i, TW(x, y, b ? 0.55 : -50, M)); });
+    S.wallTiles.forEach(([x, y], i) => { const b = bright(x, y); C.setRGB(b, b, b); S.walls.setColorAt(i, C); S.walls.setMatrixAt(i, TW(x, y, b ? 0.35 : -50, M)); });
     S.floors.instanceColor.needsUpdate = S.walls.instanceColor.needsUpdate = S.floors.instanceMatrix.needsUpdate = S.walls.instanceMatrix.needsUpdate = true;
     for (const ch of S.level.children) { if (ch.tile) ch.visible = vis[ch.tile[1]][ch.tile[0]]; }
     S.stairs.visible = seen[stairs.y][stairs.x]; S.stairs.glow.intensity = bossAlive ? 0 : 3 + Math.sin(now * 3);
