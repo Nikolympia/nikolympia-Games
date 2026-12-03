@@ -1,4 +1,5 @@
-/* Crypt Delver — turn-based roguelike: procedural floors, fog of war, 9 monsters, loot, spells, shrines, bosses every 5 floors. */
+/* Crypt Delver — turn-based roguelike: procedural floors, fog of war, 9 monsters, loot, spells, shrines, bosses every 5 floors. Real-time 3D (NK3D). */
+import NK3D from '../nk3d.js';
 (function () {
   'use strict';
   const T = 32, MW = 22, MH = 16, W = 960, H = 600, PX = MW * T;
@@ -16,6 +17,7 @@
     dragon: { n: 'ELDER DRAGON', ch: 'D', col: '#ef4444', hp: 160, atk: 18, def: 7, xp: 300, min: 99, ranged: 4, boss: true },
   };
   const A = NKArcade.create({
+    three: true,
     id: 'crypt-delver',
     collection: 'crypt_delver_leaderboard',
     title: 'Crypt Delver',
@@ -357,10 +359,12 @@
     else if (k === '3' || k === 'b') blink();
     else if (k === '4' || k === 'm') readMap();
   };
-  A.onTap = function (x, y) {
-    // side panel buttons
-    for (const b of BTNS) if (x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) { b.fn(); return; }
-    if (x > PX) return;
+  A.onTap = function (x, y, ev) {
+    // side panel buttons (screen overlay), then the board (3D pick)
+    const o = ev ? A.toOverlay(ev.clientX, ev.clientY) : { x, y };
+    for (const b of BTNS) if (o.x > b.x && o.x < b.x + b.w && o.y > b.y && o.y < b.y + b.h) { b.fn(); return; }
+    if (o.x > PX) return;
+    if (!map || x < 0 || y < 0 || x > PX || y > MH * T) return;
     const tx = Math.floor(x / T), ty = Math.floor(y / T);
     if (tx === pl.x && ty === pl.y) { if (pl.x === stairs.x && pl.y === stairs.y) descend(); else endTurn(); return; }
     const dx = tx - pl.x, dy = ty - pl.y;
@@ -488,86 +492,229 @@
     }, 2);
   }
 
-  let mapCanvas = null, mapFloor = -1;
-  function buildMapCanvas() {
-    const c = document.createElement('canvas'); c.width = PX * 2; c.height = MH * T * 2;
-    const g = c.getContext('2d'); g.scale(2, 2);
-    const r = NKArcade.rng(floor * 97 + 13);
+  // ─── Render (3D torch-lit dungeon) ───
+  let V = null, TH = null, S3 = null, builtFloor = -1;
+  NK3D.setup(A, {
+    unit: T, hdr: 'st_fagans_interior', bg: 'none', bgColor: 0x040306, envIntensity: 0.12, exposure: 1.15,
+    sun: 0, hemi: 0.08, hemiSky: 0x6b5a8a, hemiGround: 0x0a0806,
+    camera: { tilt: 30, margin: 1.0, fov: 40 },
+    bloom: { strength: 0.5, radius: 0.5, threshold: 0.85 },
+    textures: ['brick', 'cobble', 'sandstone', 'rust'],
+    models: ['soldier', 'xbot', 'robot', 'fox', 'parrot', 'skull', 'lantern', 'coals', 'bottle', 'coin'],
+  }).then(build).catch((e) => console.error('3D init failed', e));
+
+  function build(v) {
+    V = v; TH = V.THREE;
+    const sc = V.scene;
+    V.follow = true;
+    const wallMat = V.mat('brick', { color: 0xb8aa98, roughness: 0.95 }); V.worldUV(wallMat, 1.6);
+    const floorMat = V.mat('cobble', { color: 0x9d9488, roughness: 0.9 }); V.worldUV(floorMat, 1.4);
+    const walls = new TH.InstancedMesh(new TH.BoxGeometry(1, 1.1, 1), wallMat, MW * MH); walls.castShadow = walls.receiveShadow = true; walls.frustumCulled = false; walls.count = 0;
+    walls.instanceColor = new TH.InstancedBufferAttribute(new Float32Array(MW * MH * 3), 3); sc.add(walls);
+    const floors = new TH.InstancedMesh(new TH.BoxGeometry(1, 0.1, 1), floorMat, MW * MH); floors.receiveShadow = true; floors.frustumCulled = false; floors.count = 0;
+    floors.instanceColor = new TH.InstancedBufferAttribute(new Float32Array(MW * MH * 3), 3); sc.add(floors);
+    // the hero's torch: the main light, with soft shadows
+    const torch = new TH.PointLight(0xffb066, 12, 8, 1.6); torch.castShadow = V.quality !== 'low'; torch.shadow.mapSize.set(512, 512); torch.shadow.bias = -0.002; torch.shadow.radius = 4; sc.add(torch);
+    const hero = V.model('soldier', { height: 0.95 }); hero.play('Idle'); sc.add(hero.root);
+    const flame = new TH.Mesh(new TH.SphereGeometry(0.06, 10, 8), new TH.MeshBasicMaterial({ color: 0xffd08a })); sc.add(flame);
+    S3 = { sc, walls, floors, torch, hero, flame, wallTiles: [], floorTiles: [], level: new TH.Group(), mons: new Map(), items: new Map(), lights: [] };
+    sc.add(S3.level);
+  }
+  function buildLevel() {
+    const S = S3; builtFloor = floor;
+    while (S.level.children.length) S.level.remove(S.level.children[0]);
+    for (const l of S.lights) S.sc.remove(l); S.lights = [];
+    for (const [, g] of S.mons) { S.sc.remove(g); g.m && g.m.dispose(); } S.mons.clear();
+    for (const [, g] of S.items) S.sc.remove(g); S.items.clear();
+    const M = new TH.Matrix4();
+    S.wallTiles = []; S.floorTiles = [];
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-      if (map[y][x] === 0) g.drawImage(floorTile((r() * 6) | 0), x * T, y * T, T, T);
-      else if (neighborsFloor(x, y)) {
-        const front = at(x, y + 1) === 0;
-        g.drawImage(wallTile(front, (r() * 3) | 0), x * T, y * T, T, T);
-        if (front && r() < 0.12) { g.fillStyle = '#57534e'; g.fillRect(x * T + 14, y * T + 10, 4, 10); }
+      if (map[y][x] === 0) { S.floorTiles.push([x, y]); }
+      else if (neighborsFloor(x, y)) S.wallTiles.push([x, y]);
+    }
+    S.floorTiles.forEach(([x, y], i) => { M.makeTranslation(x - MW / 2 + 0.5, -0.05, y - MH / 2 + 0.5); S.floors.setMatrixAt(i, M); });
+    S.wallTiles.forEach(([x, y], i) => { M.makeTranslation(x - MW / 2 + 0.5, 0.55, y - MH / 2 + 0.5); S.walls.setMatrixAt(i, M); });
+    S.floors.count = S.floorTiles.length; S.walls.count = S.wallTiles.length;
+    S.floors.instanceMatrix.needsUpdate = S.walls.instanceMatrix.needsUpdate = true;
+    // stairs: a dark shaft with glowing rim
+    const st = new TH.Group();
+    const pit = new TH.Mesh(new TH.BoxGeometry(0.8, 0.02, 0.8), new TH.MeshBasicMaterial({ color: 0x000000 })); pit.position.y = 0.01; st.add(pit);
+    for (let i = 0; i < 3; i++) { const step = new TH.Mesh(new TH.BoxGeometry(0.8 - i * 0.18, 0.06, 0.2), V.mat('sandstone', { size: 0.6, color: 0x9a8b78 })); step.position.set(0, 0.02 - i * 0.001, -0.3 + i * 0.2); st.add(step); }
+    const glow = new TH.PointLight(0xffa640, 3, 3, 2); glow.position.y = 0.5; st.add(glow); st.glow = glow;
+    V.toWorld(stairs.x * T + T / 2, stairs.y * T + T / 2, 0, st.position); S.level.add(st); S.stairs = st;
+    // shrines: real pot of glowing coals
+    S.shrines = shrines.map((sh) => {
+      const g = new TH.Group();
+      const ped = new TH.Mesh(new TH.CylinderGeometry(0.25, 0.3, 0.45, 10), V.mat('sandstone', { size: 0.5, color: 0xa89a86 })); ped.position.y = 0.22; ped.castShadow = true; g.add(ped);
+      const pot = V.model('coals', { size: 0.45 }); pot.root.position.y = 0.45; g.add(pot.root);
+      const l = new TH.PointLight(0xff7a30, 4, 3.5, 2); l.position.y = 0.9; g.add(l); g.light = l;
+      V.toWorld(sh.x * T + T / 2, sh.y * T + T / 2, 0, g.position); S.level.add(g); g.sh = sh;
+      return g;
+    });
+    // decor: wall lanterns and skulls (deterministic per floor)
+    const r = NKArcade.rng(floor * 131 + 7);
+    let lanterns = 0;
+    for (const [x, y] of S.wallTiles) {
+      if (lanterns < 5 && at(x, y + 1) === 0 && r() < 0.08) {
+        const ln = V.model('lantern', { height: 0.45 }); ln.root.position.set(0, 0.6, 0.62); const g = new TH.Group(); g.add(ln.root);
+        const l = new TH.PointLight(0xffc27a, 3, 4, 2); l.position.set(0, 0.85, 0.75); g.add(l); g.light = l;
+        V.toWorld(x * T + T / 2, y * T + T / 2, 0, g.position); S.level.add(g); lanterns++;
       }
     }
-    // ambient occlusion under walls
-    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (map[y][x] === 0 && at(x, y - 1) === 1) {
-      const gr = g.createLinearGradient(0, y * T, 0, y * T + 10); gr.addColorStop(0, 'rgba(0,0,0,.45)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr; g.fillRect(x * T, y * T, T, 10);
+    for (const [x, y] of S.floorTiles) {
+      if (r() < 0.035 && !(x === pl.x && y === pl.y) && !(x === stairs.x && y === stairs.y)) {
+        const sk = V.model('skull', { size: 0.22 }); sk.root.rotation.y = r() * 6; sk.root.position.set((r() - 0.5) * 0.5, 0, (r() - 0.5) * 0.5);
+        const g = new TH.Group(); g.add(sk.root); V.toWorld(x * T + T / 2, y * T + T / 2, 0, g.position); g.tile = [x, y]; S.level.add(g);
+      }
     }
-    mapCanvas = c; mapFloor = floor;
   }
-  function drawEnt(c, img, x, y, scale, bob) {
-    const s = 32 * (scale || 1);
-    c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(x + T / 2, y + T - 3, s * 0.32, 3.5, 0, 0, 7); c.fill();
-    c.drawImage(img, x + T / 2 - s / 2, y + T - s - 1 + (bob || 0), s, s);
+  const MONMODEL = {
+    rat: ['fox', 0.42, 0x7c6f64], bat: ['parrot', 0.35, 0x3b0764], goblin: ['xbot', 0.62, 0x65a30d], slime: [null], skeleton: ['xbot', 0.9, 0xf5f5f4],
+    archer: ['xbot', 0.88, 0xfcd34d], orc: ['soldier', 1.1, 0x4d7c0f], wraith: ['xbot', 0.95, 0x93c5fd], mage: ['robot', 0.85, 0xa21caf], lich: ['skull', 1.0, null], dragon: ['robot', 1.7, 0xb91c1c],
+  };
+  function makeMon(m) {
+    const [name, h, tint] = MONMODEL[m.k] || ['xbot', 0.9, null];
+    const g = new TH.Group();
+    if (!name) {
+      const blob = new TH.Mesh(new TH.SphereGeometry(0.34, 28, 20), new TH.MeshPhysicalMaterial({ color: 0x4ade80, roughness: 0.08, transmission: 0.55, thickness: 0.6, clearcoat: 1, emissive: 0x14532d, emissiveIntensity: 0.4 }));
+      blob.scale.y = 0.75; blob.position.y = 0.26; blob.castShadow = true; g.add(blob); g.blob = blob; return g;
+    }
+    const mm = V.model(name, name === 'skull' ? { size: h, center: true, cloneMat: true } : { height: h, cloneMat: !!tint });
+    if (tint) mm.root.traverse((c) => { if (c.isMesh && c.material && c.material.color) c.material.color.lerp(new TH.Color(tint), 0.6); });
+    if (m.k === 'wraith') mm.root.traverse((c) => { if (c.isMesh) { c.material.transparent = true; c.material.opacity = 0.55; c.material.emissive = new TH.Color(0x1e3a8a); c.material.emissiveIntensity = 0.8; } });
+    if (name === 'skull') { mm.root.traverse((c) => { if (c.isMesh) { c.material.emissive = new TH.Color(0x7f1d1d); c.material.emissiveIntensity = 0.5; } }); mm.root.position.y = 0.9; g.float = mm.root; const l = new TH.PointLight(0xff2244, 5, 5, 2); l.position.y = 0.9; g.add(l); }
+    if (m.k === 'dragon') { const l = new TH.PointLight(0xff5522, 6, 6, 2); l.position.y = 1.4; g.add(l); }
+    const clip = mm.clips.find((c) => /idle|fly|walk/i.test(c.name)) || mm.clips[0];
+    if (clip) { const a = mm.mixer.clipAction(clip); a.play(); a.time = Math.random() * clip.duration; }
+    if (m.k === 'bat' || m.k === 'wraith') mm.root.position.y += 0.45;
+    g.add(mm.root); g.m = mm;
+    return g;
   }
-  function render(c) {
-    c.fillStyle = '#050407'; c.fillRect(0, 0, W, H);
-    if (!map) { NKArcade.glowText(c, 'CRYPT DELVER', W / 2, H / 2 - 30, 60, '#f59e0b'); ['hero', 'skeleton', 'orc', 'mage', 'dragon'].forEach((k, i) => c.drawImage(sprImg(k), W / 2 - 200 + i * 84, H / 2 + 30, 64, 64)); return; }
-    if (mapFloor !== floor || !mapCanvas) buildMapCanvas();
-    c.save(); c.beginPath(); c.rect(0, 0, PX, MH * T); c.clip();
-    c.drawImage(mapCanvas, 0, 0, PX, MH * T);
-    const t = A.time;
-    // stairs & shrines
-    if (seen[stairs.y][stairs.x]) {
-      const sx = stairs.x * T, sy = stairs.y * T;
-      c.fillStyle = '#0c0a09'; c.fillRect(sx + 3, sy + 3, T - 6, T - 6);
-      for (let i = 0; i < 4; i++) { c.fillStyle = `hsl(30,15%,${30 - i * 6}%)`; c.fillRect(sx + 5 + i * 2, sy + 5 + i * 5, T - 10 - i * 4, 4); }
-      if (!bossAlive) NKArcade.glow(c, sx + T / 2, sy + T / 2, 30, '#f59e0b', 0.25 + Math.sin(t * 3) * 0.08);
-      else { c.strokeStyle = '#7f1d1d'; c.lineWidth = 2; c.strokeRect(sx + 3, sy + 3, T - 6, T - 6); c.lineWidth = 1; }
+  function makeItem(it) {
+    const g = new TH.Group();
+    if (it.type === 'gold') { const c = V.model('coin', { size: 0.35, center: true }); c.root.position.y = 0.25; g.add(c.root); g.spin = c.root; }
+    else if (it.type === 'potion') { const b = V.model('bottle', { height: 0.38, cloneMat: true }); b.root.traverse((c) => { if (c.isMesh && c.material.color) c.material.color.lerp(new TH.Color(0xef4444), 0.6); }); g.add(b.root); g.spin = b.root; }
+    else if (['blast', 'blink', 'mapsc'].includes(it.type)) {
+      const col = { blast: 0xfb923c, blink: 0x38bdf8, mapsc: 0xa3e635 }[it.type];
+      const sc2 = new TH.Mesh(new TH.CylinderGeometry(0.06, 0.06, 0.34, 12), new TH.MeshStandardMaterial({ color: 0xf3e6c4, roughness: 0.8 })); sc2.rotation.z = Math.PI / 2; sc2.position.y = 0.12; g.add(sc2);
+      const band = new TH.Mesh(new TH.TorusGeometry(0.062, 0.012, 6, 16), new TH.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1 })); band.rotation.y = Math.PI / 2; band.position.y = 0.12; g.add(band); g.spin = g;
+    } else if (it.type === 'weapon') {
+      const blade = new TH.Mesh(new TH.BoxGeometry(0.05, 0.42, 0.015), V.mat('rust', { size: 0.3, color: 0xe5e7eb, metalness: 0.95, roughness: 0.2 })); blade.position.y = 0.38; g.add(blade);
+      const guard = new TH.Mesh(new TH.BoxGeometry(0.18, 0.03, 0.04), new TH.MeshStandardMaterial({ color: 0xb45309, metalness: 0.8, roughness: 0.3 })); guard.position.y = 0.16; g.add(guard);
+      const grip = new TH.Mesh(new TH.CylinderGeometry(0.02, 0.02, 0.12, 8), new TH.MeshStandardMaterial({ color: 0x3f2a1a })); grip.position.y = 0.09; g.add(grip); g.spin = g;
+    } else if (it.type === 'armor') {
+      const pl2 = new TH.Mesh(new TH.SphereGeometry(0.2, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), V.mat('rust', { size: 0.3, color: 0xc0c7d1, metalness: 0.9, roughness: 0.3 })); pl2.scale.set(1, 1.2, 0.6); pl2.rotation.x = -Math.PI / 2; pl2.position.y = 0.2; g.add(pl2); g.spin = g;
+    } else if (it.type === 'trap') {
+      for (let i = 0; i < 9; i++) { const sp = new TH.Mesh(new TH.ConeGeometry(0.04, 0.16, 6), new TH.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.9, roughness: 0.3 })); sp.position.set(((i % 3) - 1) * 0.22, 0.08, (((i / 3) | 0) - 1) * 0.22); g.add(sp); }
     }
-    for (const sh of shrines) if (seen[sh.y][sh.x]) {
-      const sx = sh.x * T, sy = sh.y * T;
-      c.fillStyle = '#57534e'; c.fillRect(sx + 9, sy + 14, 14, 16); c.fillStyle = '#78716c'; c.fillRect(sx + 7, sy + 12, 18, 4);
-      if (!sh.used) { NKArcade.glow(c, sx + T / 2, sy + 8, 22, '#fde047', 0.5 + Math.sin(t * 4) * 0.2); c.fillStyle = '#fef08a'; c.beginPath(); c.arc(sx + T / 2, sy + 8, 4, 0, 7); c.fill(); }
+    g.traverse((c) => { if (c.isMesh) c.castShadow = true; });
+    return g;
+  }
+
+  function render(c, dt) {
+    dt = dt || 1 / 60;
+    if (!V || !S3) { c.fillStyle = '#9fb3c8'; c.font = '700 16px system-ui'; c.textAlign = 'center'; c.fillText('Lighting the torches…', W / 2, H / 2); return; }
+    const now = performance.now() / 1000;
+    if (!map) {
+      // attract: hero standing in a pool of torch light inside a small crypt room
+      if (!S3.attract) {
+        const g = new TH.Group(), Mx = new TH.Matrix4();
+        const cells = [];
+        for (let y = -3; y <= 3; y++) for (let x = -4; x <= 4; x++) cells.push([x, y, Math.abs(x) === 4 || Math.abs(y) === 3]);
+        const fl = new TH.InstancedMesh(S3.floors.geometry, S3.floors.material, cells.length), wl = new TH.InstancedMesh(S3.walls.geometry, S3.walls.material, cells.length);
+        let nf = 0, nw = 0;
+        for (const [x, y, wall] of cells) { if (wall && y < 3) { Mx.makeTranslation(x, 0.55, y); wl.setMatrixAt(nw++, Mx); } else { Mx.makeTranslation(x, -0.05, y); fl.setMatrixAt(nf++, Mx); } }
+        fl.count = nf; wl.count = nw; fl.receiveShadow = wl.receiveShadow = wl.castShadow = true;
+        g.add(fl, wl);
+        for (const [x, z, r] of [[-2, -1, 0.5], [2.4, 1.2, 2], [1.5, -1.8, 4]]) { const sk = V.model('skull', { size: 0.24 }); sk.root.position.set(x, 0, z); sk.root.rotation.y = r; g.add(sk.root); }
+        const pot = V.model('coals', { size: 0.5 }); pot.root.position.set(-2.5, 0, 1.4); g.add(pot.root);
+        const pl2 = new TH.PointLight(0xff7a30, 4, 4, 2); pl2.position.set(-2.5, 0.8, 1.4); g.add(pl2);
+        const ln = V.model('lantern', { height: 0.5 }); ln.root.position.set(1, 0.6, -2.38); g.add(ln.root);
+        const pl3 = new TH.PointLight(0xffc27a, 3, 4, 2); pl3.position.set(1, 0.9, -2.2); g.add(pl3);
+        V.toWorld(PX / 2, MH * T / 2, 0, g.position);
+        S3.sc.add(g); S3.attract = g;
+      }
+      S3.attract.visible = true;
+      V.setFrame(PX / 2, MH * T / 2, 9 * T, 6 * T);
+      V.orbit(dt, 0.1);
+      V.toWorld(PX / 2, MH * T / 2, 0, S3.hero.root.position);
+      S3.torch.position.set(S3.hero.root.position.x + 0.4, 1.3, S3.hero.root.position.z + 0.4);
+      S3.torch.intensity = 14 + Math.sin(now * 9) * 1.5;
+      V.render(dt);
+      return;
     }
+    if (V.cam.yaw !== 0) V.setYaw(0);
+    if (S3.attract) S3.attract.visible = false;
+    if (builtFloor !== floor) buildLevel();
+    const S = S3;
+    // fog of war via per-instance brightness
+    const C = S.col || (S.col = new TH.Color());
+    const bright = (x, y) => (!seen[y][x] ? 0 : vis[y][x] ? 1 : 0.16);
+    const M = S.m || (S.m = new TH.Matrix4());
+    S.floorTiles.forEach(([x, y], i) => { const b = bright(x, y); C.setRGB(b, b, b); S.floors.setColorAt(i, C); M.makeTranslation(x - MW / 2 + 0.5, b ? -0.05 : -50, y - MH / 2 + 0.5); S.floors.setMatrixAt(i, M); });
+    S.wallTiles.forEach(([x, y], i) => { const b = bright(x, y); C.setRGB(b, b, b); S.walls.setColorAt(i, C); M.makeTranslation(x - MW / 2 + 0.5, b ? 0.55 : -50, y - MH / 2 + 0.5); S.walls.setMatrixAt(i, M); });
+    S.floors.instanceColor.needsUpdate = S.walls.instanceColor.needsUpdate = S.floors.instanceMatrix.needsUpdate = S.walls.instanceMatrix.needsUpdate = true;
+    for (const ch of S.level.children) { if (ch.tile) ch.visible = vis[ch.tile[1]][ch.tile[0]]; }
+    S.stairs.visible = seen[stairs.y][stairs.x]; S.stairs.glow.intensity = bossAlive ? 0 : 3 + Math.sin(now * 3);
+    S.shrines.forEach((g) => { g.visible = seen[g.sh.y][g.sh.x]; g.light.intensity = g.sh.used ? 0.3 : 4 + Math.sin(now * 7) * 0.6; });
+    // hero + torch
+    const hx = (pl.rx != null ? pl.rx : pl.x) * T + T / 2, hy = (pl.ry != null ? pl.ry : pl.y) * T + T / 2;
+    S.hero.root.visible = !dead;
+    const hp = V.toWorld(hx, hy, 0);
+    const moving = S.hero.root.position.distanceTo(hp) > 0.02;
+    if (moving) { const dx = hp.x - S.hero.root.position.x, dz = hp.z - S.hero.root.position.z; S.hero.root.rotation.y = Math.atan2(dx, dz); }
+    S.hero.root.position.copy(hp);
+    S.hero.play(moving ? 'Run' : 'Idle', 0.15);
+    const flick = 1 + Math.sin(now * 9) * 0.06 + Math.sin(now * 23) * 0.04;
+    S.torch.position.set(hp.x + 0.2, 1.6, hp.z + 0.2); S.torch.intensity = 12 * flick;
+    S.flame.position.copy(S.torch.position).add(new TH.Vector3(0, -0.15, 0));
+    // camera follows the hero, framing a window of the crypt (panel sits on the right)
+    const fx = hx + 2.5 * T, fy = hy;
+    S.camX = S.camX == null ? fx : S.camX + (fx - S.camX) * Math.min(1, dt * 4);
+    S.camY = S.camY == null ? fy : S.camY + (fy - S.camY) * Math.min(1, dt * 4);
+    Object.assign(V.frame, { x: S.camX, y: S.camY, w: 17 * T, h: 12 * T });
+    // monsters
+    const seenM = new Set();
+    for (const m of mons) {
+      let g = S.mons.get(m);
+      if (!g) { g = makeMon(m); S.sc.add(g); S.mons.set(m, g); }
+      seenM.add(m);
+      g.visible = vis[m.y][m.x];
+      const mx = (m.rx != null ? m.rx : m.x) * T + T / 2, my = (m.ry != null ? m.ry : m.y) * T + T / 2;
+      V.toWorld(mx, my, 0, g.position);
+      g.rotation.y = Math.atan2(hx - mx, hy - my);
+      if (g.float) g.float.position.y = 0.9 + Math.sin(now * 2) * 0.1;
+      if (g.blob) { g.blob.scale.set(1 + Math.sin(now * 4 + m.x) * 0.08, 0.75 - Math.sin(now * 4 + m.x) * 0.08, 1 + Math.sin(now * 4 + m.x) * 0.08); }
+      g.scale.setScalar((m.flash > 0 ? 1.15 : 1));
+    }
+    for (const [m, g] of S.mons) if (!seenM.has(m)) { S.sc.remove(g); g.m && g.m.dispose(); S.mons.delete(m); }
+    // items
+    const seenI = new Set();
     for (const it of items) {
-      if (!vis[it.y][it.x] || it.hidden) continue;
-      if (it.type !== 'trap') NKArcade.glow(c, it.x * T + T / 2, it.y * T + T / 2, 18, it.type === 'gold' ? '#fde047' : '#ffffff', 0.15);
-      c.drawImage(itemSprite(it.type), it.x * T, it.y * T + (it.type === 'trap' ? 0 : Math.sin(t * 3 + it.x) * 1.5), T, T);
+      let g = S.items.get(it);
+      if (!g) { g = makeItem(it); S.sc.add(g); S.items.set(it, g); V.toWorld(it.x * T + T / 2, it.y * T + T / 2, 0, g.position); }
+      seenI.add(it);
+      g.visible = vis[it.y][it.x] && !it.hidden;
+      if (g.spin) g.spin.rotation.y = now * 1.5 + it.x;
     }
+    for (const [it, g] of S.items) if (!seenI.has(it)) { S.sc.remove(g); S.items.delete(it); }
+    // projectiles as glowing motes
+    V.extraParticles = projectiles.map((p) => { const x = p.x + (p.tx - p.x) * p.t, y = p.y + (p.ty - p.y) * p.t; const w3 = V.toWorld(x, y, 0.6); return { x: w3.x, y: w3.y, z: w3.z, color: p.col, size: 0.5, a: 1 }; });
+    V.syncParticles(0.5);
+    V.render(dt);
+
+    // ── overlay: HP bars, sleep marks, floaters, side panel ──
     for (const m of mons) {
       if (!vis[m.y][m.x]) continue;
-      const rx = (m.rx != null ? m.rx : m.x) * T, ry = (m.ry != null ? m.ry : m.y) * T;
-      const sc = m.boss ? 1.45 : 1;
-      if (m.boss) NKArcade.glow(c, rx + T / 2, ry + T / 2, 44, '#f43f5e', 0.3 + Math.sin(t * 3) * 0.1);
-      const bob = m.k === 'bat' || m.k === 'wraith' ? Math.sin(t * 6 + m.x) * 3 - 4 : m.k === 'slime' ? Math.abs(Math.sin(t * 4 + m.y)) * -2 : 0;
-      drawEnt(c, sprImg(m.k), rx, ry, sc, bob);
-      if (m.flash > 0) NKArcade.glow(c, rx + T / 2, ry + T / 2, 22, '#ffffff', 0.9);
-      if (m.hp < m.max) { c.fillStyle = '#000b'; c.fillRect(rx + 3, ry - (m.boss ? 12 : 3), T - 6, 4); c.fillStyle = '#f43f5e'; c.fillRect(rx + 3, ry - (m.boss ? 12 : 3), (T - 6) * m.hp / m.max, 4); }
-      if (!m.awake) { c.fillStyle = 'rgba(203,213,225,.85)'; c.font = '700 10px system-ui'; c.textAlign = 'center'; c.fillText('z', rx + T - 4, ry + 4 - (t * 6 % 6)); }
+      const mx = (m.rx != null ? m.rx : m.x) * T + T / 2, my = (m.ry != null ? m.ry : m.y) * T + T / 2;
+      const p = V.project(mx, my, m.boss ? 2.0 : 1.15);
+      if (p.x > PX) continue;
+      if (m.hp < m.max) { c.fillStyle = '#000b'; c.fillRect(p.x - 14, p.y, 28, 4); c.fillStyle = '#f43f5e'; c.fillRect(p.x - 14, p.y, 28 * m.hp / m.max, 4); }
+      if (!m.awake) { c.fillStyle = 'rgba(203,213,225,.9)'; c.font = '800 12px system-ui'; c.textAlign = 'center'; c.fillText('z', p.x + 10, p.y - 4 - (now * 6 % 6)); }
     }
-    for (const p of projectiles) { const x = p.x + (p.tx - p.x) * p.t, y = p.y + (p.ty - p.y) * p.t; NKArcade.glow(c, x, y, 12, p.col, 0.9); c.fillStyle = '#fff'; c.beginPath(); c.arc(x, y, 2.5, 0, 7); c.fill(); }
-    const prx = (pl.rx != null ? pl.rx : pl.x) * T, pry = (pl.ry != null ? pl.ry : pl.y) * T;
-    if (!dead) drawEnt(c, sprImg('hero'), prx, pry, 1, 0);
-    // fog of war + torch light
-    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
-      if (!seen[y][x]) { c.fillStyle = '#050407'; c.fillRect(x * T, y * T, T, T); continue; }
-      if (!vis[y][x]) { c.fillStyle = 'rgba(5,4,7,.72)'; c.fillRect(x * T, y * T, T, T); continue; }
-      const d = Math.hypot(x - pl.x, y - pl.y);
-      if (d > 2.5) { c.fillStyle = `rgba(5,4,7,${Math.min(0.55, (d - 2.5) * 0.13)})`; c.fillRect(x * T, y * T, T, T); }
-    }
-    const flick = 0.32 + Math.sin(t * 9) * 0.03 + Math.sin(t * 23) * 0.02;
-    NKArcade.glow(c, prx + T / 2, pry + T / 2, 150, '#f59e0b', flick * 0.45);
-    NKArcade.glow(c, prx + T / 2, pry + T / 2, 60, '#fde68a', flick * 0.35);
-    P.draw(c); F.draw(c);
-    c.restore();
-
-    // side panel
-    const pg = c.createLinearGradient(PX, 0, W, 0); pg.addColorStop(0, '#120f16'); pg.addColorStop(1, '#0b090e');
-    c.fillStyle = pg; c.fillRect(PX, 0, W - PX, H);
+    V.drawFloaters(c, 1.2);
+    const pg = c.createLinearGradient(PX, 0, W, 0); pg.addColorStop(0, 'rgba(18,15,22,.92)'); pg.addColorStop(1, 'rgba(11,9,14,.96)');
+    c.fillStyle = pg; NKArcade.roundRect(c, PX, 0, W - PX, H, 10); c.fill();
     c.fillStyle = '#78350f'; c.fillRect(PX, 0, 2, H);
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     c.drawImage(sprImg('hero'), PX + 12, 8, 48, 48);
@@ -582,11 +729,11 @@
     bar(80, 'HP', pl.hp, pl.max, pl.hp / pl.max < 0.3 ? '#9f1239' : '#15803d', pl.hp / pl.max < 0.3 ? '#f43f5e' : '#4ade80');
     bar(112, 'XP', pl.xp, pl.next, '#6d28d9', '#c084fc');
     const rows = [['ATK', pl.atk, '#fb923c'], ['DEF', pl.def, '#38bdf8'], ['Gold', pl.gold, '#fde047'], ['Kills', kills, '#a3e635']];
-    rows.forEach(([k, v, col], i) => {
+    rows.forEach(([k, v2, col], i) => {
       const x = PX + 16 + (i % 2) * 116, y = 150 + Math.floor(i / 2) * 44;
       c.fillStyle = 'rgba(255,255,255,.05)'; NKArcade.roundRect(c, x, y, 110, 38, 8); c.fill();
       c.fillStyle = 'rgba(255,255,255,.5)'; c.font = '700 10px system-ui'; c.fillText(k, x + 8, y + 14);
-      c.fillStyle = col; c.font = '900 17px system-ui'; c.fillText(String(v), x + 8, y + 32);
+      c.fillStyle = col; c.font = '900 17px system-ui'; c.fillText(String(v2), x + 8, y + 32);
     });
     c.drawImage(itemSprite('weapon'), PX + 12, 240, 24, 24); c.drawImage(itemSprite('armor'), PX + 12, 262, 24, 24);
     c.fillStyle = 'rgba(255,255,255,.75)'; c.font = '12px system-ui';
@@ -605,12 +752,8 @@
       c.fillText(msg + (msg !== l.msg ? '…' : ''), PX + 16, 484 + i * 18);
     });
     c.globalAlpha = 1;
-    // legend
-    c.fillStyle = '#0b090e'; c.fillRect(0, MH * T, PX, H - MH * T);
-    c.fillStyle = '#78350f'; c.fillRect(0, MH * T, PX, 2);
-    const leg = [['gold', 'Gold'], ['potion', 'Potion'], ['blast', 'Scroll'], ['weapon', 'Weapon'], ['armor', 'Armor'], ['trap', 'Trap']];
-    leg.forEach(([k, n], i) => { c.drawImage(itemSprite(k), 10 + i * 112, MH * T + 10, 26, 26); c.fillStyle = 'rgba(255,255,255,.6)'; c.font = '12px system-ui'; c.fillText(n, 38 + i * 112, MH * T + 28); });
-    c.fillStyle = 'rgba(255,255,255,.45)'; c.fillText('Walk into monsters to fight · ✦ shrine = blessing · glowing stairs = next floor · arrows / WASD / tap', 12, MH * T + 66);
+    c.fillStyle = 'rgba(255,255,255,.5)'; c.font = '12px system-ui'; c.textAlign = 'left';
+    c.fillText('Walk into monsters to fight · ✦ shrine = blessing · glowing stairs = next floor · arrows / WASD / tap', 12, H - 12);
   }
 
   A.run(update, render);

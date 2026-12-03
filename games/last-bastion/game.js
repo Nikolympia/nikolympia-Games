@@ -1,4 +1,5 @@
-/* Last Bastion — tower defense: 6 towers × 4 tiers, 7 enemy types, bosses, 3 maps, endless waves, 2× speed. */
+/* Last Bastion — tower defense: 6 towers × 4 tiers, 7 enemy types, bosses, 3 maps, endless waves, 2× speed. Real-time 3D (NK3D). */
+import NK3D from '../nk3d.js';
 (function () {
   'use strict';
   const W = 960, H = 600, CS = 40, GW = 24, GH = 13, UIY = GH * CS;
@@ -27,6 +28,7 @@
   };
 
   const A = NKArcade.create({
+    three: true,
     id: 'last-bastion',
     collection: 'last_bastion_leaderboard',
     title: 'Last Bastion',
@@ -150,23 +152,25 @@
     up: { x: 0, y: 0, w: 120, h: 30 }, sell: { x: 0, y: 0, w: 120, h: 30 },
   };
   const inR = (p, r) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
-  A.canvas.addEventListener('pointermove', (e) => { hover = A.toLogical(e.clientX, e.clientY); });
+  A.canvas.addEventListener('pointermove', (e) => { const o = A.toOverlay(e.clientX, e.clientY); hover = o.y > UIY ? null : A.toLogical(e.clientX, e.clientY); });
   A.canvas.addEventListener('pointerdown', (e) => {
     if (A.state !== 'playing') return;
+    const o = A.toOverlay(e.clientX, e.clientY);
     const p = A.toLogical(e.clientX, e.clientY);
-    hover = p;
+    hover = o.y > UIY ? null : p;
     if (selected) {
       const pr = selPanel();
-      if (inR(p, pr.up)) { upgrade(selected); return; }
-      if (inR(p, pr.sell)) { sell(selected); return; }
+      if (inR(o, pr.up)) { upgrade(selected); return; }
+      if (inR(o, pr.sell)) { sell(selected); return; }
     }
-    if (p.y > UIY) {
-      for (let i = 0; i < TKEYS.length; i++) if (inR(p, UI.tower(i))) { buildType = TKEYS[i]; selected = null; A.sfx('click'); return; }
-      if (inR(p, UI.wave)) { startWave(); return; }
-      if (inR(p, UI.speed)) { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; A.sfx('click'); return; }
-      if (inR(p, UI.menu)) { A.pause(); return; }
+    if (o.y > UIY) {
+      for (let i = 0; i < TKEYS.length; i++) if (inR(o, UI.tower(i))) { buildType = TKEYS[i]; selected = null; A.sfx('click'); return; }
+      if (inR(o, UI.wave)) { startWave(); return; }
+      if (inR(o, UI.speed)) { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; A.sfx('click'); return; }
+      if (inR(o, UI.menu)) { A.pause(); return; }
       return;
     }
+    if (p.x < 0 || p.y < 0 || p.x > W || p.y > UIY) return;
     const { gx, gy } = cellAt(p.x, p.y);
     const t = towers.find((o) => o.gx === gx && o.gy === gy);
     if (t) { selected = selected === t ? null : t; A.sfx('click'); return; }
@@ -201,9 +205,11 @@
     if ((k === 'Delete' || k === 'Backspace') && selected) sell(selected);
   };
 
+  A.dbg = () => ({ selected: !!selected, towers: towers && towers.map((t) => [t.gx, t.gy]) });
   function selPanel() {
     const t = selected;
-    let x = t.x + 30, y = t.y - 60;
+    const sp = V ? V.project(t.x, t.y, 1.2) : { x: t.x, y: t.y };
+    let x = sp.x + 30, y = sp.y - 60;
     if (x + 150 > W) x = t.x - 180;
     if (y < 4) y = 4; if (y + 120 > UIY) y = UIY - 124;
     return { x, y, w: 150, h: 120, up: { x: x + 15, y: y + 50, w: 120, h: 28 }, sell: { x: x + 15, y: y + 84, w: 120, h: 28 } };
@@ -333,166 +339,196 @@
     });
   }
 
-  // ─── Render ───
-  function mapLayer(g, w, h) {
-    const r = NKArcade.rng(1234 + (A.mode || 'x').length);
-    // grass
-    for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) {
-      const v = r() * 0.08;
-      g.fillStyle = `hsl(${105 + r() * 12},${38 + r() * 10}%,${20 + v * 60}%)`;
-      g.fillRect(x * CS, y * CS, CS, CS);
-    }
-    for (let i = 0; i < 5200; i++) {
-      const x = r() * w, y = r() * UIY;
-      g.strokeStyle = `hsla(${95 + r() * 30},55%,${28 + r() * 22}%,.8)`;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 3, y - 3 - r() * 4); g.stroke();
-    }
-    for (let i = 0; i < 70; i++) { g.fillStyle = ['#fde047', '#f9a8d4', '#e0f2fe', '#fb923c'][r() * 4 | 0]; const x = r() * w, y = r() * UIY; g.beginPath(); g.arc(x, y, 1.6, 0, 7); g.fill(); }
-    // path: dirt border then cobblestones
-    g.lineJoin = 'round'; g.lineCap = 'round';
-    g.strokeStyle = '#3b2a18'; g.lineWidth = CS + 6;
-    g.beginPath(); path.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.stroke();
-    g.strokeStyle = '#7c6146'; g.lineWidth = CS - 2; g.stroke();
-    g.save(); g.beginPath(); g.lineWidth = CS - 4; path.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
-    // stones: sample along path
-    for (const sg of segs) {
-      const n = Math.ceil(sg.len / 7);
-      for (let i = 0; i <= n; i++) {
-        const t = i / n, px = sg.a.x + (sg.b.x - sg.a.x) * t, py = sg.a.y + (sg.b.y - sg.a.y) * t;
-        for (let k = 0; k < 4; k++) {
-          const ox = (r() - 0.5) * (CS - 10), oy = (r() - 0.5) * (CS - 10), rr = 3 + r() * 4;
-          const l = 42 + r() * 18;
-          g.fillStyle = `hsl(30,${10 + r() * 10}%,${l}%)`;
-          g.beginPath(); g.ellipse(px + ox, py + oy, rr, rr * (0.7 + r() * 0.3), r() * 3, 0, 7); g.fill();
-          g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(px + ox - 1, py + oy - 1, rr * 0.45, 0, 7); g.fill();
-        }
-      }
-    }
-    g.restore();
-    // edge shading on path
-    g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = 3;
-    // trees/rocks decoration on cells far from path & edges (non-buildable look avoided: only on map border row)
-    for (let i = 0; i < 14; i++) {
-      const x = r() * w, y = r() < 0.5 ? 6 + r() * 10 : UIY - 6 - r() * 10;
-      g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x + 3, y + 3, 8, 4, 0, 0, 7); g.fill();
-      g.fillStyle = '#6b7280'; g.beginPath(); g.ellipse(x, y, 7, 5, 0, 0, 7); g.fill();
-      g.fillStyle = '#9ca3af'; g.beginPath(); g.ellipse(x - 2, y - 2, 3, 2, 0, 0, 7); g.fill();
-    }
-    // castle at end
-    const e = path[path.length - 1], cx = Math.min(e.x, w - 34), cy = e.y;
-    g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(cx - 12, cy - 30, 50, 66);
-    const cg = g.createLinearGradient(cx - 16, 0, cx + 30, 0); cg.addColorStop(0, '#94a3b8'); cg.addColorStop(1, '#475569');
-    g.fillStyle = cg; g.fillRect(cx - 16, cy - 34, 44, 64);
-    for (let i = 0; i < 4; i++) g.fillRect(cx - 16 + i * 12, cy - 42, 8, 8);
-    g.fillStyle = '#1e1b16'; g.beginPath(); g.moveTo(cx - 4, cy + 30); g.lineTo(cx - 4, cy + 6); g.arc(cx + 6, cy + 6, 10, Math.PI, 0); g.lineTo(cx + 16, cy + 30); g.fill();
-    g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1;
-    for (let yy = cy - 30; yy < cy + 30; yy += 8) { g.beginPath(); g.moveTo(cx - 16, yy); g.lineTo(cx + 28, yy); g.stroke(); }
-    g.fillStyle = '#ef4444'; g.beginPath(); g.moveTo(cx + 6, cy - 62); g.lineTo(cx + 24, cy - 56); g.lineTo(cx + 6, cy - 50); g.fill();
-    g.fillStyle = '#334155'; g.fillRect(cx + 5, cy - 62, 2, 22);
-    // spawn cave
-    const s0 = path[0];
-    g.fillStyle = '#0c0a09'; g.beginPath(); g.ellipse(Math.max(8, s0.x), s0.y, 22, 26, 0, 0, 7); g.fill();
-    NKArcade.vignette(g, w, UIY, 0.35);
-    // UI bar background
-    const ug = g.createLinearGradient(0, UIY, 0, h); ug.addColorStop(0, '#1c1917'); ug.addColorStop(1, '#0c0a09');
-    g.fillStyle = ug; g.fillRect(0, UIY, w, h - UIY);
-    g.fillStyle = '#78350f'; g.fillRect(0, UIY, w, 3); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, UIY, w, 1);
-  }
-  function towerSprite(type, lvl) {
-    return NKArcade.sprite('tw' + type + lvl, 44, 44, (g) => {
-      g.translate(22, 22);
-      // stone base
-      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(3, 5, 19, 17, 0, 0, 7); g.fill();
-      const bg = g.createLinearGradient(0, -18, 0, 18); bg.addColorStop(0, '#a8a29e'); bg.addColorStop(1, '#44403c');
-      g.fillStyle = bg; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; g.lineTo(Math.cos(a) * 18, Math.sin(a) * 18); } g.closePath(); g.fill();
-      g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 1.5; g.stroke();
-      const col = TOWERS[type].color;
-      const tg = g.createRadialGradient(-4, -4, 1, 0, 0, 13); tg.addColorStop(0, '#fff'); tg.addColorStop(0.35, col); tg.addColorStop(1, NKArcade.shade(col, -0.6));
-      g.fillStyle = tg; g.beginPath(); g.arc(0, 0, 12, 0, 7); g.fill();
-      for (let i = 0; i < lvl; i++) { const a = -Math.PI / 2 + (i - (lvl - 1) / 2) * 0.5; g.fillStyle = '#fde047'; g.beginPath(); g.arc(Math.cos(a) * 15.5, Math.sin(a) * 15.5, 2.4, 0, 7); g.fill(); }
-    });
-  }
-  function turret(c, t) {
-    const col = TOWERS[t.type].color, dk = NKArcade.shade(col, -0.55);
-    const mg = (x, y, w, h) => { const gr = c.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#e5e7eb'); gr.addColorStop(1, '#4b5563'); c.fillStyle = gr; c.fillRect(x, y, w, h); };
-    if (t.type === 'cannon') { mg(0, -6, 20, 12); c.fillStyle = '#111'; c.fillRect(17, -4, 4, 8); }
-    else if (t.type === 'blaster') { mg(0, -6, 16, 4); mg(0, 2, 16, 4); }
-    else if (t.type === 'sniper') { mg(0, -2.5, 28, 5); c.fillStyle = col; c.fillRect(6, -5, 8, 3); }
-    else if (t.type === 'laser') { c.fillStyle = dk; c.beginPath(); c.moveTo(18, 0); c.lineTo(-4, -8); c.lineTo(-4, 8); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(14, 0, 2.5, 0, 7); c.fill(); }
-    else if (t.type === 'frost') { c.strokeStyle = '#ecfeff'; c.lineWidth = 2.5; for (let i = 0; i < 6; i++) { c.rotate(Math.PI / 3); c.beginPath(); c.moveTo(0, 0); c.lineTo(13, 0); c.moveTo(8, 0); c.lineTo(11, -3); c.moveTo(8, 0); c.lineTo(11, 3); c.stroke(); } c.lineWidth = 1; }
-    else if (t.type === 'tesla') { c.fillStyle = '#4b5563'; c.fillRect(-3, -3, 6, 6); }
-  }
-  function enemySprite(e) {
-    return NKArcade.sprite('en' + e.type, e.r * 2 + 8, e.r * 2 + 8, (g) => {
-      g.translate(e.r + 4, e.r + 4);
-      const gr = g.createRadialGradient(-e.r * 0.35, -e.r * 0.4, 1, 0, 0, e.r);
-      gr.addColorStop(0, '#fff'); gr.addColorStop(0.3, e.col); gr.addColorStop(1, NKArcade.shade(e.col, -0.65));
-      g.fillStyle = gr; g.beginPath(); g.arc(0, 0, e.r, 0, 7); g.fill();
-      if (e.type === 'tank' || e.type === 'boss') { g.strokeStyle = '#e2e8f0'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, e.r - 1, 0, 7); g.stroke(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.fillStyle = '#cbd5e1'; g.beginPath(); g.arc(Math.cos(a) * (e.r - 3), Math.sin(a) * (e.r - 3), 1.6, 0, 7); g.fill(); } }
-      if (e.type === 'healer') { g.fillStyle = '#fff'; g.fillRect(-2, -6, 4, 12); g.fillRect(-6, -2, 12, 4); }
-      if (e.type === 'boss') { g.fillStyle = '#fde047'; for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(i * 8 - 4, -e.r + 2); g.lineTo(i * 8, -e.r - 6); g.lineTo(i * 8 + 4, -e.r + 2); g.fill(); } }
-      // eyes
-      const ey = e.type === 'swarm' ? 1.3 : 2.4;
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(e.r * 0.35, -e.r * 0.25, ey + 0.8, 0, 7); g.arc(e.r * 0.35, e.r * 0.25, ey + 0.8, 0, 7); g.fill();
-      g.fillStyle = '#111'; g.beginPath(); g.arc(e.r * 0.45, -e.r * 0.25, ey * 0.55, 0, 7); g.arc(e.r * 0.45, e.r * 0.25, ey * 0.55, 0, 7); g.fill();
-    });
-  }
   function dirAt(d) { const a = posAt(d), b = posAt(d + 2); return Math.atan2(b.y - a.y, b.x - a.x); }
+  // ─── Render (3D battlefield) ───
+  let V = null, T = null, S3 = null, builtFor = null;
+  NK3D.setup(A, {
+    unit: CS, hdr: 'forest_slope', bg: 'hdr', bgBlur: 0.08, bgIntensity: 0.95, exposure: 1.0,
+    sun: 3, sunDir: [-0.5, 1, 0.35], sunColor: 0xfff2dd, hemi: 0.4, hemiSky: 0xcfe6ff, hemiGround: 0x3a4a2a,
+    camera: { tilt: 40, margin: 1.0, fov: 38 },
+    fog: [0x9fb4c4, 40, 110],
+    textures: ['cobble', 'sand', 'brick', 'blockwall', 'rust'],
+    models: ['soldier', 'fox', 'horse', 'parrot', 'xbot', 'robot', 'flag'],
+  }).then(build).catch((e) => console.error('3D init failed', e));
 
-  function render(c) {
-    if (!path) { buildPath(MAPS[A.mode] || MAPS.serpent); A.dropLayer('map' + (A.mode || '')); }
-    const key = 'map' + (A.mode || '');
-    c.drawImage(A.layer(key, mapLayer), 0, 0, W, H);
-    if (!towers) return;
-    if (hover && hover.y < UIY && buildType && !selected) {
+  function build(v) {
+    V = v; T = V.THREE;
+    V.setFrame(W / 2, 300, W + 40, 640);
+    const sc = V.scene;
+    const grassMat = V.mat('grass', { size: 5, color: 0xd4e3b5, roughness: 1 });
+    const ground = new T.Mesh(new T.PlaneGeometry(260, 260), grassMat); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; sc.add(ground);
+    V.fitRepeat(grassMat, 260, 260, 5);
+    const steel = V.mat('rust', { size: 0.6, color: 0xc7ccd4, metalness: 0.85, roughness: 0.35 });
+    const dark = new T.MeshStandardMaterial({ color: 0x1f2328, metalness: 0.6, roughness: 0.4 });
+    const stone = V.mat('cobble', { size: 0.8, color: 0xd6d0c4 });
+    const brick = V.mat('brick', { size: 1.2, color: 0xe7e1d6 });
+    const copper = new T.MeshPhysicalMaterial({ color: 0xc87533, metalness: 1, roughness: 0.3, clearcoat: 0.4 });
+    const ice = new T.MeshPhysicalMaterial({ color: 0xbaf2ff, roughness: 0.05, transmission: 0.75, thickness: 0.4, ior: 1.31, emissive: 0x22d3ee, emissiveIntensity: 0.2 });
+    const glowMat = (c) => new T.MeshStandardMaterial({ color: 0x111111, emissive: c, emissiveIntensity: 2.2 });
+    const S = { sc, steel, dark, stone, brick, copper, ice, glowMat, pathGroup: new T.Group(), towers: new Map(), enemies: new Map(), fx: new T.Group() };
+    sc.add(S.pathGroup, S.fx);
+    // hover marker, range rings
+    S.cell = new T.Mesh(new T.PlaneGeometry(0.92, 0.92), new T.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.35, depthWrite: false })); S.cell.rotation.x = -Math.PI / 2; sc.add(S.cell);
+    S.range = new T.Mesh(new T.RingGeometry(0.97, 1, 96), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false })); S.range.rotation.x = -Math.PI / 2; sc.add(S.range);
+    S.rangeFill = new T.Mesh(new T.CircleGeometry(1, 96), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.07, depthWrite: false })); S.rangeFill.rotation.x = -Math.PI / 2; sc.add(S.rangeFill);
+    S3 = S;
+  }
+
+  function buildMap() {
+    const S = S3, g = S.pathGroup;
+    while (g.children.length) g.remove(g.children[0]);
+    builtFor = A.mode;
+    const dirt = V.mat('sand', { color: 0x8a6a4a, roughness: 1 }); V.worldUV(dirt, 2.5);
+    const cob = V.mat('cobble', { color: 0xe2ddd2 }); V.worldUV(cob, 1.6);
+    for (const sg of segs) {
+      const len = sg.len / CS, cx = (sg.a.x + sg.b.x) / 2, cy = (sg.a.y + sg.b.y) / 2, horiz = Math.abs(sg.b.x - sg.a.x) > Math.abs(sg.b.y - sg.a.y);
+      const d = new T.Mesh(new T.BoxGeometry(horiz ? len + 1.3 : 1.3, 0.04, horiz ? 1.3 : len + 1.3), dirt); V.toWorld(cx, cy, 0.02, d.position); d.receiveShadow = true; g.add(d);
+      const c = new T.Mesh(new T.BoxGeometry(horiz ? len + 1 : 1, 0.06, horiz ? 1 : len + 1), cob); V.toWorld(cx, cy, 0.03, c.position); c.receiveShadow = true; g.add(c);
+    }
+    // castle at the end of the road
+    const e = path[path.length - 1], castle = new T.Group();
+    const keep = new T.Mesh(new T.BoxGeometry(1.6, 2.2, 1.6), S3.brick); keep.position.y = 1.1; keep.castShadow = keep.receiveShadow = true; castle.add(keep);
+    for (const [x, z] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) {
+      const tw = new T.Mesh(new T.CylinderGeometry(0.38, 0.42, 2.9, 14), S3.brick); tw.position.set(x, 1.45, z); tw.castShadow = true; castle.add(tw);
+      const roof = new T.Mesh(new T.ConeGeometry(0.48, 0.8, 14), V.mat('roof', { size: 0.6 })); roof.position.set(x, 3.3, z); roof.castShadow = true; castle.add(roof);
+    }
+    for (let i = 0; i < 4; i++) { const m = new T.Mesh(new T.BoxGeometry(0.25, 0.25, 0.25), S3.brick); m.position.set(-0.6 + i * 0.4, 2.33, 0.8); castle.add(m); }
+    const gate = new T.Mesh(new T.BoxGeometry(0.7, 1.0, 0.1), new T.MeshStandardMaterial({ color: 0x2b1d12, roughness: 0.8 })); gate.position.set(-0.81, 0.5, 0); gate.rotation.y = Math.PI / 2; castle.add(gate);
+    try { const f = V.model('flag', { height: 1.2 }); f.root.position.set(0, 2.2, 0); castle.add(f.root); } catch (_) {}
+    V.toWorld(Math.min(e.x, W - 20), e.y, 0, castle.position); g.add(castle);
+    // cave mouth where enemies spawn
+    const s0 = path[0], cave = new T.Group();
+    const rockMat = V.mat('moon', { repeat: [1, 1], color: 0x8b847a, roughness: 1 });
+    for (let i = 0; i < 7; i++) { const r = new T.Mesh(new T.IcosahedronGeometry(0.6 + Math.random() * 0.5, 1), rockMat); const a = Math.PI * (i / 6); r.position.set(-0.2, Math.sin(a) * 1.2, Math.cos(a) * 1.3); r.castShadow = true; cave.add(r); }
+    const hole = new T.Mesh(new T.CircleGeometry(1.05, 24), new T.MeshBasicMaterial({ color: 0x050505 })); hole.rotation.y = Math.PI / 2; hole.position.set(-0.3, 0.6, 0); cave.add(hole);
+    V.toWorld(Math.max(10, s0.x), s0.y, 0, cave.position); g.add(cave);
+  }
+
+  // ── towers ──
+  function makeTower(t) {
+    const S = S3, g = new T.Group();
+    const base = new T.Mesh(new T.CylinderGeometry(0.44, 0.5, 0.5, 8), S.stone); base.position.y = 0.25; base.castShadow = base.receiveShadow = true; g.add(base);
+    const ring = new T.Mesh(new T.TorusGeometry(0.4, 0.04, 8, 24), new T.MeshStandardMaterial({ color: TOWERS[t.type].color, emissive: TOWERS[t.type].color, emissiveIntensity: 0.8 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.5; g.add(ring);
+    const head = new T.Group(); head.position.y = 0.62; g.add(head);
+    const ty = t.type;
+    if (ty === 'blaster') { const body = new T.Mesh(NK3D.roundedBox(0.42, 0.26, 0.36, 0.06), S.steel); body.castShadow = true; head.add(body); for (const z of [-0.09, 0.09]) { const b = new T.Mesh(new T.CylinderGeometry(0.045, 0.045, 0.5, 10), S.dark); b.rotation.z = Math.PI / 2; b.position.set(0.32, 0.03, z); head.add(b); } }
+    else if (ty === 'cannon') { const body = new T.Mesh(new T.SphereGeometry(0.26, 18, 14), S.steel); body.castShadow = true; head.add(body); const b = new T.Mesh(new T.CylinderGeometry(0.11, 0.14, 0.6, 16), S.dark); b.rotation.z = Math.PI / 2; b.position.x = 0.32; b.castShadow = true; head.add(b); }
+    else if (ty === 'frost') { const cr = new T.Mesh(new T.OctahedronGeometry(0.28, 0), S.ice); cr.scale.y = 1.6; cr.position.y = 0.2; head.add(cr); g.spin = cr; }
+    else if (ty === 'laser') { const em = new T.Mesh(new T.ConeGeometry(0.18, 0.5, 16), S.steel); em.rotation.z = -Math.PI / 2; em.position.x = 0.12; head.add(em); const tip = new T.Mesh(new T.SphereGeometry(0.07, 12, 10), S.glowMat(0xf472b6)); tip.position.x = 0.38; head.add(tip); }
+    else if (ty === 'tesla') { for (let i = 0; i < 4; i++) { const c = new T.Mesh(new T.TorusGeometry(0.16 - i * 0.02, 0.035, 8, 20), S.copper); c.rotation.x = Math.PI / 2; c.position.y = i * 0.1; head.add(c); } const orb = new T.Mesh(new T.SphereGeometry(0.12, 16, 12), S.glowMat(0xc084fc)); orb.position.y = 0.46; head.add(orb); g.orb = orb; }
+    else if (ty === 'sniper') { const body = new T.Mesh(NK3D.roundedBox(0.34, 0.2, 0.26, 0.05), S.steel); head.add(body); const b = new T.Mesh(new T.CylinderGeometry(0.04, 0.05, 0.95, 10), S.dark); b.rotation.z = Math.PI / 2; b.position.x = 0.5; head.add(b); const sc2 = new T.Mesh(new T.BoxGeometry(0.22, 0.05, 0.05), S.glowMat(0xfde047)); sc2.position.set(0.1, 0.13, 0); head.add(sc2); }
+    g.head = head;
+    g.pips = [];
+    for (let i = 0; i < 3; i++) { const p = new T.Mesh(new T.SphereGeometry(0.06, 10, 8), new T.MeshStandardMaterial({ color: 0xfde047, emissive: 0xb45309, emissiveIntensity: 0.6, metalness: 0.8, roughness: 0.3 })); p.position.set(Math.cos(i * 2.1) * 0.47, 0.42, Math.sin(i * 2.1) * 0.47); p.visible = false; g.add(p); g.pips.push(p); }
+    return g;
+  }
+  // ── enemies: real animated models ──
+  const EMODEL = { grunt: ['soldier', 1.2, null], runner: ['fox', 0.8, null], tank: ['horse', 1.5, 0x8b95a5], swarm: ['parrot', 0.55, null], healer: ['xbot', 1.15, 0x2dd4bf], shield: ['xbot', 1.2, 0x818cf8], boss: ['robot', 2.4, 0xef4444] };
+  function makeEnemy(e) {
+    const [name, h, tint] = EMODEL[e.type];
+    const m = V.model(name, { height: h, cloneMat: !!tint });
+    if (tint) m.root.traverse((c) => { if (c.isMesh && c.material) { c.material.color && c.material.color.lerp(new T.Color(tint), 0.55); } });
+    const clip = m.clips.find((c) => /run|walk|gallop|fly/i.test(c.name)) || m.clips[0];
+    if (clip) { const a = m.mixer.clipAction(clip); a.play(); a.time = Math.random() * clip.duration; m.action = a; }
+    const g = new T.Group(); g.add(m.root); g.m = m;
+    if (e.type === 'swarm') m.root.position.y = 0.8;
+    if (e.type === 'shield') { const b = new T.Mesh(new T.SphereGeometry(0.7, 24, 16), new T.MeshBasicMaterial({ color: 0x818cf8, transparent: true, opacity: 0.18, blending: T.AdditiveBlending, depthWrite: false })); b.position.y = 0.5; g.add(b); g.bubble = b; }
+    if (e.type === 'healer') { const cross = new T.Sprite(new T.SpriteMaterial({ map: NK3D.textTexture('✚', { size: 64, font: 50, color: '#5eead4' }), depthTest: false })); cross.scale.set(0.4, 0.4, 1); cross.position.y = 1.25; g.add(cross); }
+    if (e.type === 'boss') { const l = new T.PointLight(0xff3b3b, 5, 6, 2); l.position.y = 2.4; g.add(l); }
+    return g;
+  }
+  function beamMesh(col, w) { return new T.Mesh(new T.CylinderGeometry(w, w, 1, 8, 1, true), new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false })); }
+  const fxPool = [];
+  function fxLine(x1, y1, x2, y2, h, col, w) {
+    const m = fxPool.pop() || beamMesh(0xffffff, 1);
+    m.material.color.set(col);
+    const a = V.toWorld(x1, y1, h), b = V.toWorld(x2, y2, h), len = a.distanceTo(b);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    m.scale.set(w, len, w);
+    m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), b.sub(a).normalize());
+    S3.fx.add(m);
+  }
+
+  function render(c, dt) {
+    dt = dt || 1 / 60;
+    if (!path) { buildPath(MAPS[A.mode] || MAPS.serpent); }
+    if (!V || !S3) { c.fillStyle = '#9fb3c8'; c.font = '700 16px system-ui'; c.textAlign = 'center'; c.fillText('Loading 3D battlefield…', W / 2, H / 2); return; }
+    if (builtFor !== A.mode || !S3.pathGroup.children.length) buildMap();
+    const now = performance.now() / 1000;
+    if (!towers) {
+      V.orbit(dt, 0.04);
+      for (const [k, g] of S3.towers) { S3.sc.remove(g); S3.towers.delete(k); }
+      for (const [k, g] of S3.enemies) { S3.sc.remove(g); g.m.dispose(); S3.enemies.delete(k); }
+      S3.cell.visible = S3.range.visible = S3.rangeFill.visible = false;
+      V.render(dt);
+      return;
+    }
+    if (V.cam.yaw !== 0) V.setYaw(0);
+    // towers
+    const tseen = new Set();
+    for (const t of towers) {
+      let g = S3.towers.get(t);
+      if (!g) { g = makeTower(t); S3.sc.add(g); S3.towers.set(t, g); V.toWorld(t.x, t.y, 0, g.position); }
+      tseen.add(t);
+      g.head.rotation.y = -t.a;
+      g.pips.forEach((p, i) => (p.visible = i < t.lvl));
+      if (g.spin) g.spin.rotation.y += dt * 2;
+      if (g.orb) g.orb.scale.setScalar(1 + Math.sin(now * 10) * 0.15);
+      g.scale.setScalar(1 + t.lvl * 0.08);
+    }
+    for (const [t, g] of S3.towers) if (!tseen.has(t)) { S3.sc.remove(g); S3.towers.delete(t); }
+    // enemies
+    const eseen = new Set();
+    for (const e of enemies) {
+      let g = S3.enemies.get(e);
+      if (!g) { g = makeEnemy(e); S3.sc.add(g); S3.enemies.set(e, g); }
+      eseen.add(e);
+      const p = posAt(e.d);
+      V.toWorld(p.x, p.y, 0.06, g.position);
+      const want = -dirAt(e.d) + Math.PI / 2;
+      const cur = g.rotation.y, df = Math.atan2(Math.sin(want - cur), Math.cos(want - cur));
+      g.rotation.y = cur + df * Math.min(1, dt * 10);
+      if (g.m.action) g.m.action.timeScale = (e.slow > 0 ? 0.5 : 1) * (e.sp / 50) * speed;
+      if (g.bubble) g.bubble.visible = e.shield > 0;
+      g.scale.setScalar(e.flash > 0 ? 1.1 : 1);
+    }
+    for (const [e, g] of S3.enemies) if (!eseen.has(e)) { S3.sc.remove(g); g.m.dispose(); S3.enemies.delete(e); }
+    // shots & beams (rebuilt each frame)
+    while (S3.fx.children.length) fxPool.push(S3.fx.children.pop());
+    const ex = [];
+    for (const sh of shots) {
+      if (sh.kind === 'ring') { const p = V.toWorld(sh.x, sh.y, 0.1); ex.push({ x: p.x, y: p.y, z: p.z, color: '#a5f3fc', size: sh.r / CS * 2.2, a: sh.t * 1.5 }); }
+      else if (sh.kind === 'rail') fxLine(sh.x1, sh.y1, sh.x2, sh.y2, 0.85, 0xfde047, 0.05 * Math.min(1, sh.t * 6));
+      else if (sh.kind === 'zap') { for (const b of sh.beams) { const n = 4; let px = b.x1, py = b.y1; for (let i = 1; i <= n; i++) { const tt = i / n, nx = i === n ? b.x2 : b.x1 + (b.x2 - b.x1) * tt + (Math.random() - 0.5) * 14, ny = i === n ? b.y2 : b.y1 + (b.y2 - b.y1) * tt + (Math.random() - 0.5) * 14; fxLine(px, py, nx, ny, 0.9, 0xe9d5ff, 0.03); px = nx; py = ny; } } }
+      else { const p = V.toWorld(sh.x, sh.y, 0.8); ex.push({ x: p.x, y: p.y, z: p.z, color: sh.kind === 'shell' ? '#fdba74' : sh.col, size: sh.kind === 'shell' ? 0.45 : 0.3, a: 1 }); }
+    }
+    for (const b of beams) if (!b.zig) fxLine(b.x1, b.y1, b.x2, b.y2, 0.85, b.col, 0.02 + b.w * 0.012);
+    V.extraParticles = ex;
+    // hover cell + range preview / selected range
+    let rangeAt = null;
+    if (hover && buildType && !selected && hover.y < UIY && hover.x >= 0 && hover.x <= W) {
       const { gx, gy } = cellAt(hover.x, hover.y);
       const ok = canBuild(gx, gy) && gold >= TOWERS[buildType].cost;
-      c.fillStyle = ok ? 'rgba(74,222,128,.3)' : 'rgba(248,113,113,.3)';
-      NKArcade.roundRect(c, gx * CS + 2, gy * CS + 2, CS - 4, CS - 4, 6); c.fill();
-      if (canBuild(gx, gy)) {
-        c.fillStyle = 'rgba(255,255,255,.06)'; c.strokeStyle = 'rgba(255,255,255,.35)'; c.setLineDash([6, 5]);
-        c.beginPath(); c.arc(gx * CS + CS / 2, gy * CS + CS / 2, TOWERS[buildType].range, 0, 7); c.fill(); c.stroke(); c.setLineDash([]);
-        c.globalAlpha = 0.6; c.drawImage(towerSprite(buildType, 0), gx * CS - 2, gy * CS - 2, 44, 44); c.globalAlpha = 1;
-      }
-    }
-    // enemies (shadows first)
-    for (const e of enemies) { const p = posAt(e.d); c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(p.x + 3, p.y + e.r * 0.7, e.r, e.r * 0.45, 0, 0, 7); c.fill(); }
+      S3.cell.visible = true; S3.cell.material.color.setHex(ok ? 0x4ade80 : 0xf87171);
+      V.toWorld(gx * CS + CS / 2, gy * CS + CS / 2, 0.08, S3.cell.position);
+      if (canBuild(gx, gy)) rangeAt = { x: gx * CS + CS / 2, y: gy * CS + CS / 2, r: TOWERS[buildType].range };
+    } else S3.cell.visible = false;
+    if (selected) rangeAt = { x: selected.x, y: selected.y, r: towerStats(selected).range };
+    S3.range.visible = S3.rangeFill.visible = !!rangeAt;
+    if (rangeAt) { for (const m of [S3.range, S3.rangeFill]) { V.toWorld(rangeAt.x, rangeAt.y, 0.09, m.position); const r = rangeAt.r / CS; m.scale.set(r, r, r); } }
+    V.syncParticles(0.6);
+    V.render(dt);
+
+    // ── overlay: HP bars, panel, floaters, bottom bar ──
     for (const e of enemies) {
-      const p = posAt(e.d), y = p.y + Math.sin(e.wob) * 1.5 - 2, sz = e.r * 2 + 8;
-      if (e.type === 'boss') NKArcade.glow(c, p.x, y, 50, '#ef4444', 0.35);
-      c.save(); c.translate(p.x, y); c.rotate(dirAt(e.d));
-      c.drawImage(enemySprite(e), -sz / 2, -sz / 2, sz, sz);
-      c.restore();
-      if (e.flash > 0) NKArcade.glow(c, p.x, y, e.r * 1.6, '#ffffff', 0.7);
-      if (e.slow > 0) { c.fillStyle = 'rgba(165,243,252,.35)'; c.beginPath(); c.arc(p.x, y, e.r + 2, 0, 7); c.fill(); }
-      if (e.shield > 0) { c.strokeStyle = 'rgba(129,140,248,.85)'; c.lineWidth = 2; c.beginPath(); c.arc(p.x, y, e.r + 5, 0, 7); c.stroke(); NKArcade.glow(c, p.x, y, e.r + 10, '#818cf8', 0.15); c.lineWidth = 1; }
-      if (e.hp < e.max) {
-        c.fillStyle = '#000b'; NKArcade.roundRect(c, p.x - e.r - 2, y - e.r - 10, e.r * 2 + 4, 5, 2); c.fill();
-        c.fillStyle = e.hp / e.max > 0.5 ? '#4ade80' : e.hp / e.max > 0.25 ? '#facc15' : '#f87171';
-        c.fillRect(p.x - e.r - 1, y - e.r - 9, (e.r * 2 + 2) * Math.max(0, e.hp / e.max), 3);
-      }
-    }
-    // towers
-    for (const t of towers) {
-      c.drawImage(towerSprite(t.type, t.lvl), t.x - 22, t.y - 22, 44, 44);
-      c.save(); c.translate(t.x, t.y); c.rotate(t.a); turret(c, t); c.restore();
-      if (t.type === 'tesla') NKArcade.glow(c, t.x, t.y, 18 + Math.sin(A.time * 10) * 3, '#c084fc', 0.6);
-      if (t.type === 'laser' && t.ramp > 0) NKArcade.glow(c, t.x, t.y, 16, '#f472b6', 0.5);
-    }
-    for (const sh of shots) {
-      if (sh.kind === 'ring') { c.strokeStyle = `rgba(165,243,252,${sh.t * 2})`; c.lineWidth = 3; c.beginPath(); c.arc(sh.x, sh.y, sh.r, 0, 7); c.stroke(); c.fillStyle = `rgba(165,243,252,${sh.t * 0.4})`; c.fill(); c.lineWidth = 1; }
-      else if (sh.kind === 'rail') { c.strokeStyle = `rgba(253,224,71,${sh.t * 6})`; c.lineWidth = 4; c.beginPath(); c.moveTo(sh.x1, sh.y1); c.lineTo(sh.x2, sh.y2); c.stroke(); c.strokeStyle = `rgba(255,255,255,${sh.t * 6})`; c.lineWidth = 1.5; c.stroke(); c.lineWidth = 1; NKArcade.glow(c, sh.x2, sh.y2, 20, '#fde047', sh.t * 5); }
-      else if (sh.kind === 'zap') { for (const b of sh.beams) zig(c, b); }
-      else { NKArcade.glow(c, sh.x, sh.y, sh.kind === 'shell' ? 14 : 9, sh.col, 0.8); c.fillStyle = sh.kind === 'shell' ? '#292524' : '#fff'; c.beginPath(); c.arc(sh.x, sh.y, sh.kind === 'shell' ? 5 : 2.5, 0, 7); c.fill(); }
-    }
-    for (const b of beams) if (!b.zig) {
-      NKArcade.glow(c, b.x2, b.y2, 12 + b.w * 2, b.col, 0.6);
-      c.strokeStyle = b.col; c.lineWidth = b.w + 3; c.globalAlpha = 0.35; c.beginPath(); c.moveTo(b.x1, b.y1); c.lineTo(b.x2, b.y2); c.stroke();
-      c.globalAlpha = 1; c.strokeStyle = '#fff'; c.lineWidth = Math.max(1, b.w * 0.5); c.stroke(); c.lineWidth = 1;
+      if (e.hp >= e.max) continue;
+      const p = posAt(e.d), sp = V.project(p.x, p.y, (EMODEL[e.type][1] || 1) + 0.35), w = e.type === 'boss' ? 60 : 26;
+      c.fillStyle = '#000b'; NKArcade.roundRect(c, sp.x - w / 2 - 1, sp.y - 1, w + 2, 6, 2); c.fill();
+      c.fillStyle = e.hp / e.max > 0.5 ? '#4ade80' : e.hp / e.max > 0.25 ? '#facc15' : '#f87171';
+      c.fillRect(sp.x - w / 2, sp.y, w * Math.max(0, e.hp / e.max), 4);
     }
     if (selected) {
       const s2 = towerStats(selected);
-      c.fillStyle = 'rgba(255,255,255,.05)'; c.strokeStyle = 'rgba(255,255,255,.45)'; c.setLineDash([6, 5]); c.beginPath(); c.arc(selected.x, selected.y, s2.range, 0, 7); c.fill(); c.stroke(); c.setLineDash([]);
       const pr = selPanel();
       c.fillStyle = 'rgba(12,10,9,.95)'; NKArcade.roundRect(c, pr.x, pr.y, pr.w, pr.h, 10); c.fill(); c.strokeStyle = TOWERS[selected.type].color; c.stroke();
       c.fillStyle = '#fff'; c.font = '800 13px system-ui'; c.textAlign = 'left'; c.textBaseline = 'middle';
@@ -506,17 +542,20 @@
       c.fillStyle = '#92400e'; NKArcade.roundRect(c, pr.sell.x, pr.sell.y, pr.sell.w, pr.sell.h, 7); c.fill();
       c.fillStyle = '#fff'; c.fillText(`Sell +${sellVal(selected)}g`, pr.sell.x + 60, pr.sell.y + 15);
     }
-    P.draw(c); F.draw(c);
-    // bottom UI
+    V.drawFloaters(c, 1.2);
+    // bottom bar (screen space)
+    const ug = c.createLinearGradient(0, UIY, 0, H); ug.addColorStop(0, 'rgba(28,25,23,.92)'); ug.addColorStop(1, 'rgba(12,10,9,.95)');
+    c.fillStyle = ug; NKArcade.roundRect(c, 0, UIY, W, H - UIY, 12); c.fill();
+    c.fillStyle = '#78350f'; c.fillRect(8, UIY, W - 16, 2);
     TKEYS.forEach((k, i) => {
       const r = UI.tower(i), b = TOWERS[k], afford = gold >= b.cost, sel = buildType === k;
       const bg = c.createLinearGradient(0, r.y, 0, r.y + r.h); bg.addColorStop(0, sel ? '#78350f' : '#292524'); bg.addColorStop(1, sel ? '#451a03' : '#1c1917');
       c.fillStyle = bg; NKArcade.roundRect(c, r.x, r.y, r.w, r.h, 9); c.fill();
       c.strokeStyle = sel ? '#fb923c' : 'rgba(255,255,255,.08)'; c.lineWidth = sel ? 2 : 1; c.stroke(); c.lineWidth = 1;
-      c.drawImage(towerSprite(k, 0), r.x + 2, r.y + 2, 30, 30);
-      c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.font = '800 12px system-ui'; c.fillText(`${i + 1} ${b.name}`, r.x + 34, r.y + 14);
-      c.fillStyle = afford ? '#fde047' : '#f87171'; c.font = '800 12px system-ui'; c.fillText(b.cost + 'g', r.x + 34, r.y + 29);
-      c.fillStyle = 'rgba(255,255,255,.5)'; c.font = '9.5px system-ui';
+      c.fillStyle = b.color; c.beginPath(); c.arc(r.x + 17, r.y + 17, 9, 0, 7); c.fill();
+      c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.font = '800 12px system-ui'; c.fillText(`${i + 1} ${b.name}`, r.x + 32, r.y + 14);
+      c.fillStyle = afford ? '#fde047' : '#f87171'; c.font = '800 12px system-ui'; c.fillText(b.cost + 'g', r.x + 32, r.y + 29);
+      c.fillStyle = 'rgba(255,255,255,.55)'; c.font = '9.5px system-ui';
       const words = b.desc.split(' '); let line = '', ly = r.y + 46;
       for (const w of words) { if (c.measureText(line + w).width > r.w - 14) { c.fillText(line, r.x + 8, ly); line = ''; ly += 11; if (ly > r.y + r.h) break; } line += w + ' '; }
       if (ly <= r.y + r.h - 2) c.fillText(line, r.x + 8, ly);
@@ -530,15 +569,7 @@
     c.fillStyle = '#fff'; c.fillText(`${speed}× speed`, UI.speed.x + UI.speed.w / 2, UI.speed.y + 17);
     c.fillStyle = '#292524'; NKArcade.roundRect(c, UI.menu.x, UI.menu.y, UI.menu.w, UI.menu.h, 8); c.fill();
     c.fillStyle = '#fff'; c.fillText('❚❚ Pause', UI.menu.x + UI.menu.w / 2, UI.menu.y + 17);
-    if (wave === 0) { c.fillStyle = 'rgba(12,10,9,.75)'; NKArcade.roundRect(c, W / 2 - 250, 200, 500, 70, 12); c.fill(); c.fillStyle = '#fff'; c.font = '700 15px system-ui'; c.fillText('Build a few towers on the grass, then start wave 1.', W / 2, 225); c.fillStyle = '#fde047'; c.fillText(`You have ${gold} gold.`, W / 2, 250); }
-  }
-  function zig(c, b) {
-    NKArcade.glow(c, b.x2, b.y2, 16, '#c084fc', 0.7);
-    c.strokeStyle = '#e9d5ff'; c.lineWidth = 2;
-    c.beginPath(); c.moveTo(b.x1, b.y1);
-    const n = 5;
-    for (let i = 1; i < n; i++) { const t = i / n; c.lineTo(b.x1 + (b.x2 - b.x1) * t + (Math.random() - 0.5) * 14, b.y1 + (b.y2 - b.y1) * t + (Math.random() - 0.5) * 14); }
-    c.lineTo(b.x2, b.y2); c.stroke(); c.lineWidth = 1;
+    if (wave === 0) { c.fillStyle = 'rgba(12,10,9,.78)'; NKArcade.roundRect(c, W / 2 - 250, 200, 500, 70, 12); c.fill(); c.fillStyle = '#fff'; c.font = '700 15px system-ui'; c.fillText('Build a few towers on the grass, then start wave 1.', W / 2, 225); c.fillStyle = '#fde047'; c.fillText(`You have ${gold} gold.`, W / 2, 250); }
   }
 
   A.onMenu = function () { path = null; };

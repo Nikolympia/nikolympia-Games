@@ -1,8 +1,10 @@
-/* Astro Rampage — twin-stick space shooter: waves, enemy types, bosses, between-wave upgrade shop. */
+/* Astro Rampage — twin-stick space shooter: waves, enemy types, bosses, between-wave upgrade shop. Real-time 3D (NK3D). */
+import NK3D from '../nk3d.js';
 (function () {
   'use strict';
   const W = 960, H = 600;
   const A = NKArcade.create({
+    three: true,
     id: 'astro-rampage',
     collection: 'astro_rampage_leaderboard',
     title: 'Astro Rampage',
@@ -109,12 +111,12 @@
   }
 
   // ─── Input ───
-  A.canvas.addEventListener('pointermove', (e) => { const p = A.toLogical(e.clientX, e.clientY); mouse.x = p.x; mouse.y = p.y; mouse.moved = true; if (e.pointerType === 'touch' && touchMode) touchTarget = p; shopHover = p; });
+  A.canvas.addEventListener('pointermove', (e) => { const p = A.toLogical(e.clientX, e.clientY); mouse.x = p.x; mouse.y = p.y; mouse.moved = true; if (e.pointerType === 'touch' && touchMode) touchTarget = p; shopHover = A.toOverlay(e.clientX, e.clientY); });
   A.canvas.addEventListener('pointerdown', (e) => {
     if (A.state !== 'playing') return;
+    if (phase === 'shop') { const o = A.toOverlay(e.clientX, e.clientY); shopClick(o.x, o.y); return; }
     const p = A.toLogical(e.clientX, e.clientY);
     mouse.x = p.x; mouse.y = p.y;
-    if (phase === 'shop') { shopClick(p.x, p.y); return; }
     if (e.pointerType === 'touch') { touchMode = true; touchTarget = p; } else mouse.down = true;
   });
   window.addEventListener('pointerup', (e) => { mouse.down = false; if (e.pointerType === 'touch') touchTarget = null; });
@@ -368,187 +370,210 @@
     A.hud(`<span class="nk-h"><span>Score</span><b>${score.toLocaleString()}</b></span><span class="nk-h"><span>Wave</span><b>${wave}</b></span><span class="nk-h"><span>Credits</span><b>${credits}</b></span><span class="nk-h"><span>Bombs</span><b>${bombs}</b></span>`);
   }
 
-  // ─── Render ───
-  function nebula(g, w, h) {
-    g.fillStyle = '#02030a'; g.fillRect(0, 0, w, h);
-    const r = NKArcade.rng(77);
-    const blobs = [['167,139,250', 0.7, 0.3, 380], ['56,189,248', 0.2, 0.7, 340], ['244,114,182', 0.85, 0.85, 260], ['253,224,71', 0.4, 0.15, 180]];
-    for (const [col, fx, fy, rad] of blobs) {
-      for (let k = 0; k < 14; k++) {
-        const x = fx * w + (r() - 0.5) * rad, y = fy * h + (r() - 0.5) * rad * 0.7, rr = rad * (0.3 + r() * 0.5);
-        const gr = g.createRadialGradient(x, y, 0, x, y, rr);
-        gr.addColorStop(0, `rgba(${col},${0.05 + r() * 0.05})`); gr.addColorStop(1, `rgba(${col},0)`);
-        g.fillStyle = gr; g.fillRect(0, 0, w, h);
-      }
-    }
-    for (let i = 0; i < 380; i++) { const s = r() < 0.95 ? r() * 1.2 + 0.3 : 2.2; g.fillStyle = `rgba(${200 + r() * 55 | 0},${200 + r() * 55 | 0},255,${0.3 + r() * 0.7})`; g.fillRect(r() * w, r() * h, s, s); }
-    // distant planet
-    const px = w * 0.12, py = h * 0.22, pr = 70;
-    const pg = g.createRadialGradient(px - 25, py - 25, 5, px, py, pr);
-    pg.addColorStop(0, '#93c5fd'); pg.addColorStop(0.5, '#1e3a8a'); pg.addColorStop(1, '#020617');
-    g.fillStyle = pg; g.beginPath(); g.arc(px, py, pr, 0, 7); g.fill();
-    g.strokeStyle = 'rgba(147,197,253,.35)'; g.lineWidth = 3; g.beginPath(); g.ellipse(px, py, pr * 1.6, pr * 0.35, -0.3, 0, 7); g.stroke();
-    NKArcade.vignette(g, w, h, 0.6);
-  }
-  const shipSprite = () => NKArcade.sprite('ship', 48, 40, (g) => {
-    g.translate(20, 20);
-    // wings
-    const wg = g.createLinearGradient(-14, -18, -14, 18); wg.addColorStop(0, '#6366f1'); wg.addColorStop(0.5, '#c7d2fe'); wg.addColorStop(1, '#4338ca');
-    g.fillStyle = wg; g.beginPath(); g.moveTo(4, 0); g.lineTo(-12, -18); g.lineTo(-18, -16); g.lineTo(-10, 0); g.lineTo(-18, 16); g.lineTo(-12, 18); g.closePath(); g.fill();
-    // hull
-    const hg = g.createLinearGradient(0, -8, 0, 8); hg.addColorStop(0, '#f8fafc'); hg.addColorStop(0.5, '#cbd5e1'); hg.addColorStop(1, '#64748b');
-    g.fillStyle = hg; g.beginPath(); g.moveTo(26, 0); g.lineTo(6, -7); g.lineTo(-14, -5); g.lineTo(-16, 0); g.lineTo(-14, 5); g.lineTo(6, 7); g.closePath(); g.fill();
-    // cockpit
-    const cg = g.createLinearGradient(4, -4, 14, 4); cg.addColorStop(0, '#e0f2fe'); cg.addColorStop(1, '#0369a1');
-    g.fillStyle = cg; g.beginPath(); g.ellipse(9, 0, 7, 3.5, 0, 0, 7); g.fill();
-    g.fillStyle = '#a78bfa'; g.fillRect(-12, -15, 6, 3); g.fillRect(-12, 12, 6, 3);
-    g.fillStyle = '#334155'; g.fillRect(-18, -4, 4, 8);
-  });
-  function makeRock(e) {
-    const s = Math.ceil(e.r * 2.4), c = document.createElement('canvas');
-    c.width = c.height = s * 2; const g = c.getContext('2d'); g.scale(2, 2); g.translate(s / 2, s / 2);
-    const pathFn = () => { g.beginPath(); e.verts.forEach((v, i) => { const a = i / e.verts.length * Math.PI * 2; g.lineTo(Math.cos(a) * e.r * v, Math.sin(a) * e.r * v); }); g.closePath(); };
-    const gr = g.createRadialGradient(-e.r * 0.4, -e.r * 0.4, 2, 0, 0, e.r * 1.1);
-    gr.addColorStop(0, '#a8a29e'); gr.addColorStop(0.6, '#57534e'); gr.addColorStop(1, '#1c1917');
-    pathFn(); g.fillStyle = gr; g.fill();
-    g.save(); pathFn(); g.clip();
-    const r = NKArcade.rng((e.r * 1000 + e.verts[0] * 9999) | 0);
-    for (let i = 0; i < e.r / 3 + 2; i++) {
-      const x = (r() - 0.5) * e.r * 1.4, y = (r() - 0.5) * e.r * 1.4, cr = 2 + r() * e.r * 0.22;
-      g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(x, y, cr, 0, 7); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(x - cr * 0.3, y - cr * 0.3, cr * 0.6, 0, 7); g.fill();
-    }
-    for (let i = 0; i < e.r * 4; i++) { g.fillStyle = `rgba(${r() < 0.5 ? '0,0,0' : '255,255,255'},${r() * 0.15})`; g.fillRect((r() - 0.5) * e.r * 2, (r() - 0.5) * e.r * 2, 1.5, 1.5); }
-    g.restore();
-    pathFn(); g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 1.5; g.stroke();
-    c.s = s;
-    return c;
-  }
-  const fighterSprite = (col, key) => NKArcade.sprite('ftr' + key, 32, 28, (g) => {
-    g.translate(14, 14);
-    const gr = g.createLinearGradient(0, -12, 0, 12); gr.addColorStop(0, NKArcade.shade(col, 0.4)); gr.addColorStop(0.5, col); gr.addColorStop(1, NKArcade.shade(col, -0.5));
-    g.fillStyle = gr; g.beginPath(); g.moveTo(14, 0); g.lineTo(-4, -12); g.lineTo(-12, -11); g.lineTo(-6, 0); g.lineTo(-12, 11); g.lineTo(-4, 12); g.closePath(); g.fill();
-    g.fillStyle = '#1f2937'; g.beginPath(); g.moveTo(10, 0); g.lineTo(0, -4); g.lineTo(0, 4); g.closePath(); g.fill();
-    g.fillStyle = '#fef08a'; g.fillRect(-12, -2, 3, 4);
-  });
-  const gunnerSprite = () => NKArcade.sprite('gunner', 44, 44, (g) => {
-    g.translate(22, 22);
-    const gr = g.createRadialGradient(-6, -6, 2, 0, 0, 20); gr.addColorStop(0, '#fed7aa'); gr.addColorStop(0.5, '#ea580c'); gr.addColorStop(1, '#431407');
-    g.fillStyle = gr; g.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.lineTo(Math.cos(a) * 19, Math.sin(a) * 19); } g.closePath(); g.fill();
-    g.strokeStyle = 'rgba(0,0,0,.5)'; g.lineWidth = 2; g.stroke();
-    g.fillStyle = '#1c1917'; g.beginPath(); g.arc(0, 0, 8, 0, 7); g.fill();
-    g.fillStyle = '#f87171'; g.beginPath(); g.arc(0, 0, 4, 0, 7); g.fill();
-  });
-  const podSprite = (r, key) => NKArcade.sprite('pod' + key, r * 2 + 4, r * 2 + 4, (g) => {
-    g.translate(r + 2, r + 2);
-    const gr = g.createRadialGradient(-r * 0.3, -r * 0.3, 1, 0, 0, r); gr.addColorStop(0, '#f5d0fe'); gr.addColorStop(0.5, '#a855f7'); gr.addColorStop(1, '#3b0764');
-    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
-    g.strokeStyle = 'rgba(255,255,255,.25)'; g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, r * 0.65, 0, 7); g.stroke();
-  });
+  // ─── Render (3D) ───
+  const U = 40;
+  let V = null, T = null, S3 = null;
+  NK3D.setup(A, {
+    unit: U, space: true, hdr: 'moonless_golf', bg: 'none', bgIntensity: 0.9, exposure: 1.1, envIntensity: 0.6,
+    sun: 3.2, sunDir: [-0.8, 0.9, -0.2], sunColor: 0xfff4e0, hemi: 0.12, hemiSky: 0x8899ff, hemiGround: 0x000000,
+    camera: { tilt: 22, margin: 1.0, fov: 42 },
+    bloom: { strength: 0.8, radius: 0.5, threshold: 0.82 },
+    textures: ['bluemetal', 'carbon', 'earth', 'moon', 'rust'],
+    models: ['drone'],
+  }).then(build).catch((e) => console.error('3D init failed', e));
 
-  const stars = Array.from({ length: 90 }, () => ({ x: Math.random() * W, y: Math.random() * H, z: 0.3 + Math.random() * 0.7 }));
-  function render(c) {
+  function build(v) {
+    V = v; T = V.THREE;
+    const sc = V.scene;
+    // planets far below the play plane
+    const earthMat = V.mat('earth', { repeat: [1, 1], roughness: 0.8 });
+    earthMat.normalScale && earthMat.normalScale.set(2, 2);
+    const earth = new T.Mesh(new T.SphereGeometry(70, 96, 64), earthMat);
+    earth.position.set(-42, -112, 78); earth.rotation.z = 0.35; sc.add(earth);
+    const clouds = new T.Mesh(new T.SphereGeometry(70.6, 96, 64), new T.MeshStandardMaterial({ map: V.texture('tex/earth_clouds.png'), transparent: true, opacity: 0.85, depthWrite: false }));
+    clouds.position.copy(earth.position); sc.add(clouds);
+    const atmo = new T.Mesh(new T.SphereGeometry(73, 64, 48), new T.ShaderMaterial({
+      transparent: true, side: T.BackSide, blending: T.AdditiveBlending, depthWrite: false,
+      vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.0); vP=mv.xyz; gl_Position=projectionMatrix*mv; }',
+      fragmentShader: 'varying vec3 vN; varying vec3 vP; void main(){ float f=pow(1.0-abs(dot(normalize(-vP),vN)),3.0); gl_FragColor=vec4(0.35,0.6,1.0,1.0)*f*1.4; }',
+    }));
+    atmo.position.copy(earth.position); sc.add(atmo);
+    const moon = new T.Mesh(new T.SphereGeometry(6, 48, 32), V.mat('moon', { repeat: [1, 1], roughness: 1 }));
+    moon.position.set(32, -18, -30); sc.add(moon);
+
+    // asteroid shapes: displaced icospheres with the real lunar texture
+    const rockMat = V.mat('moon', { repeat: [1, 1], color: 0xb8aea4, roughness: 0.95 });
+    const rockGeos = [];
+    for (let k = 0; k < 6; k++) {
+      const g = new T.IcosahedronGeometry(1, 3);
+      const pa = g.attributes.position, vtx = new T.Vector3();
+      const seed = k * 13.7;
+      for (let i = 0; i < pa.count; i++) {
+        vtx.fromBufferAttribute(pa, i);
+        const n = Math.sin(vtx.x * 3.1 + seed) * Math.cos(vtx.y * 2.7 - seed) * 0.16 + Math.sin(vtx.z * 5.3 + seed * 2) * 0.07 + Math.sin((vtx.x + vtx.y) * 7 + seed) * 0.03;
+        vtx.multiplyScalar(0.86 + n); pa.setXYZ(i, vtx.x, vtx.y * 0.85, vtx.z);
+      }
+      g.computeVertexNormals();
+      // spherical UVs
+      const uv = g.attributes.uv;
+      for (let i = 0; i < pa.count; i++) { vtx.fromBufferAttribute(pa, i).normalize(); uv.setXY(i, 0.5 + Math.atan2(vtx.z, vtx.x) / (2 * Math.PI), 0.5 + Math.asin(vtx.y) / Math.PI); }
+      rockGeos.push(g);
+    }
+
+    // player ship: titanium hull, carbon wings, glass canopy, twin engines
+    const hullMat = V.mat('bluemetal', { size: 0.8, color: 0xffffff, metalness: 0.35, roughness: 0.4, env: 1.4 });
+    const wingMat = V.mat('carbon', { size: 0.25, color: 0x9aa3b2, metalness: 0.5, roughness: 0.3 });
+    const glass = new T.MeshPhysicalMaterial({ color: 0x7dd3fc, metalness: 0, roughness: 0.03, transmission: 0.6, thickness: 0.2, clearcoat: 1, emissive: 0x0369a1, emissiveIntensity: 0.25 });
+    const accent = new T.MeshStandardMaterial({ color: 0x1e1b4b, emissive: 0xa78bfa, emissiveIntensity: 1.6 });
+    const ship3 = new T.Group(), body = new T.Group(); ship3.add(body);
+    const fus = new T.Mesh(new T.CapsuleGeometry(0.17, 0.75, 8, 20), hullMat); fus.rotation.z = -Math.PI / 2; fus.scale.set(1, 1, 0.75); fus.castShadow = true; body.add(fus);
+    const nose = new T.Mesh(new T.ConeGeometry(0.17, 0.4, 20), hullMat); nose.rotation.z = -Math.PI / 2; nose.position.x = 0.62; nose.scale.set(1, 1, 0.75); body.add(nose);
+    const canopy = new T.Mesh(new T.SphereGeometry(0.15, 20, 14), glass); canopy.scale.set(1.8, 0.8, 0.9); canopy.position.set(0.25, 0.1, 0); body.add(canopy);
+    const wingShape = new T.Shape(); wingShape.moveTo(0.2, 0); wingShape.lineTo(-0.35, 0.72); wingShape.lineTo(-0.55, 0.72); wingShape.lineTo(-0.4, 0); wingShape.closePath();
+    for (const sgn of [1, -1]) {
+      const wg = new T.Mesh(new T.ExtrudeGeometry(wingShape, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.015, bevelSize: 0.015, bevelSegments: 2 }), wingMat);
+      wg.rotation.x = Math.PI / 2; wg.scale.z = 1; wg.scale.y = sgn; wg.position.y = -0.02; wg.castShadow = true; body.add(wg);
+      const tip = new T.Mesh(new T.BoxGeometry(0.22, 0.04, 0.04), accent); tip.position.set(-0.47, 0, 0.72 * sgn); body.add(tip);
+      const eng = new T.Mesh(new T.CylinderGeometry(0.08, 0.1, 0.42, 14), hullMat); eng.rotation.z = Math.PI / 2; eng.position.set(-0.42, 0, 0.22 * sgn); body.add(eng);
+    }
+    const flameMat = new T.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.85, blending: T.AdditiveBlending, depthWrite: false });
+    const flames = [1, -1].map((sgn) => { const f = new T.Mesh(new T.ConeGeometry(0.07, 0.5, 12), flameMat); f.rotation.z = Math.PI / 2; f.position.set(-0.85, 0, 0.22 * sgn); body.add(f); return f; });
+    const engLight = new T.PointLight(0x60a5fa, 3, 4, 2); engLight.position.set(-1, 0.2, 0); ship3.add(engLight);
+    const shield = new T.Mesh(new T.SphereGeometry(0.85, 32, 20), new T.ShaderMaterial({
+      uniforms: { k: { value: 0.5 } }, transparent: true, blending: T.AdditiveBlending, depthWrite: false,
+      vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.0); vP=mv.xyz; gl_Position=projectionMatrix*mv; }',
+      fragmentShader: 'uniform float k; varying vec3 vN; varying vec3 vP; void main(){ float f=pow(1.0-abs(dot(normalize(-vP),vN)),2.5); gl_FragColor=vec4(0.22,0.74,0.97,1.0)*f*k; }',
+    }));
+    shield.material.opacity = 0.2;
+    ship3.add(shield);
+    body.scale.setScalar(1.45);
+    sc.add(ship3);
+    // enemy prototypes
+    const gunMat = V.mat('rust', { size: 0.8, color: 0xf97316, metalness: 0.6, roughness: 0.45 });
+    const coreMat = new T.MeshStandardMaterial({ color: 0x220000, emissive: 0xff3b3b, emissiveIntensity: 2.5 });
+    const podMat = new T.MeshPhysicalMaterial({ color: 0xa855f7, roughness: 0.2, clearcoat: 1, emissive: 0x3b0764, emissiveIntensity: 0.6 });
+    const saucerMat = V.mat('bluemetal', { size: 2, color: 0x9ca3c9, metalness: 0.8, roughness: 0.3 });
+    // shared shot meshes
+    const bulletI = new T.InstancedMesh(new T.CapsuleGeometry(0.05, 0.3, 4, 8), new T.MeshBasicMaterial({ color: 0xfff3b0 }), 600); bulletI.count = 0; bulletI.frustumCulled = false; sc.add(bulletI);
+    const ebI = new T.InstancedMesh(new T.SphereGeometry(0.09, 10, 8), new T.MeshBasicMaterial({ color: 0xffd0d0 }), 400); ebI.count = 0; ebI.frustumCulled = false; sc.add(ebI);
+    const lootI = new T.InstancedMesh(new T.OctahedronGeometry(0.13, 0), new T.MeshPhysicalMaterial({ color: 0xffd34d, metalness: 1, roughness: 0.15, emissive: 0x8a5a00, emissiveIntensity: 0.6 }), 300); lootI.count = 0; lootI.frustumCulled = false;
+    lootI.instanceColor = new T.InstancedBufferAttribute(new Float32Array(900).fill(1), 3); sc.add(lootI);
+    const droneMeshes = [];
+    for (let k = 0; k < 4; k++) { const d = new T.Mesh(new T.SphereGeometry(0.12, 16, 12), new T.MeshStandardMaterial({ color: 0x0c4a6e, emissive: 0x38bdf8, emissiveIntensity: 2 })); d.visible = false; sc.add(d); droneMeshes.push(d); }
+    S3 = { sc, earth, clouds, moon, rockGeos, rockMat, ship3, body, flames, engLight, shield, gunMat, coreMat, podMat, saucerMat, bulletI, ebI, lootI, droneMeshes, pool: new Map() };
+  }
+
+  function makeEnemy3D(e) {
+    const g = new T.Group();
+    if (e.type.startsWith('rock')) {
+      const m = new T.Mesh(S3.rockGeos[(Math.random() * S3.rockGeos.length) | 0], S3.rockMat);
+      const r = e.r / U * 1.05; m.scale.set(r, r, r); m.castShadow = m.receiveShadow = true; g.add(m); g.spinner = m;
+      g.spinAxis = new T.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+    } else if (e.type === 'chaser' || e.type === 'mini') {
+      const m = V.model('drone', { size: e.r / U * 2.6, center: true, cloneMat: true });
+      const tint = e.type === 'mini' ? 0xc084fc : 0xef4444;
+      m.root.traverse((c) => { if (c.isMesh) { c.material.color.lerp(new T.Color(tint), 0.5); c.material.emissive = new T.Color(tint); c.material.emissiveIntensity = 0.25; } });
+      g.add(m.root); g.facer = m.root;
+    } else if (e.type === 'gunner') {
+      const hex = new T.Mesh(new T.CylinderGeometry(0.46, 0.5, 0.26, 6), S3.gunMat); hex.castShadow = true; g.add(hex);
+      const core = new T.Mesh(new T.SphereGeometry(0.18, 16, 12), S3.coreMat); core.position.y = 0.16; g.add(core);
+      for (let i = 0; i < 3; i++) { const b = new T.Mesh(new T.CylinderGeometry(0.05, 0.05, 0.5, 8), S3.gunMat); b.rotation.z = Math.PI / 2; b.position.set(Math.cos(i * 2.09) * 0.45, 0.05, Math.sin(i * 2.09) * 0.45); b.rotation.y = -i * 2.09; g.add(b); }
+      g.spinner2 = g;
+    } else if (e.type === 'splitter') {
+      const hub = new T.Group();
+      for (let i = 0; i < 4; i++) { const p = new T.Mesh(new T.SphereGeometry(0.27, 20, 14), S3.podMat); p.position.set(Math.cos(i * Math.PI / 2) * 0.28, 0, Math.sin(i * Math.PI / 2) * 0.28); p.castShadow = true; hub.add(p); }
+      g.add(hub); g.spinner2 = hub;
+    } else if (e.type === 'boss') {
+      const pts = [];
+      for (let i = 0; i <= 16; i++) { const t = i / 16; pts.push(new T.Vector2(Math.sin(t * Math.PI) * 2.4 * (1 - t * 0.15) + 0.05, (t - 0.5) * 0.9)); }
+      const hull = new T.Mesh(new T.LatheGeometry(pts, 64), S3.saucerMat); hull.scale.set(1, 0.6, 1); hull.castShadow = true; g.add(hull);
+      const dome = new T.Mesh(new T.SphereGeometry(0.9, 32, 20, 0, Math.PI * 2, 0, Math.PI / 2), new T.MeshPhysicalMaterial({ color: 0xc4b5fd, transmission: 0.5, roughness: 0.05, thickness: 0.5, emissive: 0x6d28d9, emissiveIntensity: 0.5 }));
+      dome.position.y = 0.2; g.add(dome);
+      const lights = new T.Group();
+      for (let i = 0; i < 14; i++) { const l = new T.Mesh(new T.SphereGeometry(0.1, 10, 8), new T.MeshBasicMaterial({ color: i % 2 ? 0xf472b6 : 0xfde047 })); l.position.set(Math.cos(i / 14 * Math.PI * 2) * 2.25, 0, Math.sin(i / 14 * Math.PI * 2) * 2.25); lights.add(l); }
+      g.add(lights); g.spinner2 = lights;
+      const bl = new T.PointLight(0xa78bfa, 8, 12, 2); bl.position.y = -1; g.add(bl);
+    }
+    return g;
+  }
+
+  function render(c, dt) {
+    dt = dt || 1 / 60;
+    if (!V || !S3) { c.fillStyle = '#9fb3c8'; c.font = '700 16px system-ui'; c.textAlign = 'center'; c.fillText('Loading 3D…', W / 2, H / 2); return; }
     const t = performance.now() / 1000;
-    c.drawImage(A.layer('neb', nebula), 0, 0, W, H);
-    const ox = ship ? (ship.x - W / 2) : Math.sin(t * 0.2) * 100, oy = ship ? (ship.y - H / 2) : 0;
-    for (const s of stars) {
-      const x = ((s.x - ox * s.z * 0.15) % W + W) % W, y = ((s.y - oy * s.z * 0.15 + t * 14 * s.z) % H + H) % H;
-      c.fillStyle = `rgba(220,230,255,${s.z})`; c.fillRect(x, y, s.z * 2, s.z * 2);
+    S3.earth.rotation.y += dt * 0.01; S3.clouds.rotation.y += dt * 0.014; S3.moon.rotation.y += dt * 0.02;
+    if (!ship) {
+      V.orbit(dt, 0.03);
+      S3.ship3.visible = true; V.toWorld(W / 2 + Math.cos(t * 0.6) * 160, H / 2 + Math.sin(t * 0.6) * 90, 0.4, S3.ship3.position);
+      S3.ship3.rotation.y = -(t * 0.6 + Math.PI / 2) + Math.PI; S3.body.rotation.x = 0.3;
+      V.render(dt);
+      return;
     }
-    if (!ship) { NKArcade.glowText(c, 'ASTRO RAMPAGE', W / 2, H / 2, 60, '#a78bfa'); return; }
+    if (V.cam.yaw !== 0) V.setYaw(0);
+    // enemies
+    const seen = new Set();
+    for (const e of enemies) {
+      let g = S3.pool.get(e);
+      if (!g) { g = makeEnemy3D(e); S3.sc.add(g); S3.pool.set(e, g); }
+      seen.add(e);
+      V.toWorld(e.x, e.y, e.type === 'boss' ? 0.9 : 0.4, g.position);
+      if (g.spinner) g.spinner.rotateOnAxis(g.spinAxis, dt * (e.spin || 1) * 1.2);
+      if (g.facer) g.facer.rotation.y = -e.a + Math.PI / 2;
+      if (g.spinner2) g.spinner2.rotation.y += dt * (e.type === 'boss' ? 0.8 : 1.5);
+      g.traverse((m) => { if (m.isMesh && m.material.emissive && m.material !== S3.coreMat) { if (e.hit > 0) { m.userData.e0 ??= m.material.emissiveIntensity; } } });
+      g.scale.setScalar(e.hit > 0 ? 1.12 : 1);
+    }
+    for (const [e, g] of S3.pool) if (!seen.has(e)) { S3.sc.remove(g); S3.pool.delete(e); }
+    // ship
+    const alive = ship.sh > 0;
+    S3.ship3.visible = alive && !(ship.inv > 0 && Math.sin(t * 40) > 0);
+    V.toWorld(ship.x, ship.y, 0.45, S3.ship3.position);
+    S3.ship3.rotation.y = -ship.a;
+    S3.body.rotation.x += ((-ship.vy * Math.cos(ship.a) + ship.vx * Math.sin(ship.a)) / 600 - S3.body.rotation.x) * Math.min(1, dt * 6);
+    const moving = Math.hypot(ship.vx, ship.vy) > 40;
+    S3.flames.forEach((f) => { const k = (moving ? 1.4 : 0.7) + Math.random() * 0.3; f.scale.set(1, k, 1); f.position.x = -0.62 - 0.25 * k; });
+    S3.shield.material.uniforms.k.value = 0.25 + 0.6 * ship.sh / ship.max + (ship.inv > 0 ? 0.6 : 0);
+    S3.droneMeshes.forEach((d, k) => { d.visible = alive && k < up.drone; if (!d.visible) return; const a = droneAng + k * Math.PI * 2 / up.drone; V.toWorld(ship.x + Math.cos(a) * 40, ship.y + Math.sin(a) * 40, 0.5, d.position); });
+    // bullets / enemy bullets / loot (instanced)
+    const M = S3.m || (S3.m = new T.Matrix4()), Q = S3.q || (S3.q = new T.Quaternion()), P3 = S3.p3 || (S3.p3 = new T.Vector3()), SC = S3.s3 || (S3.s3 = new T.Vector3(1, 1, 1)), AX = S3.ax || (S3.ax = new T.Vector3(0, 1, 0)), ZX = S3.zx || (S3.zx = new T.Vector3(0, 0, 1));
+    let n = 0;
+    for (const b of bullets) { if (n >= 600) break; Q.setFromAxisAngle(AX, -Math.atan2(b.vy, b.vx)); const q2 = S3.q2 || (S3.q2 = new T.Quaternion()); q2.setFromAxisAngle(ZX, Math.PI / 2); Q.multiply(q2); M.compose(V.toWorld(b.x, b.y, 0.45, P3), Q, SC); S3.bulletI.setMatrixAt(n++, M); }
+    S3.bulletI.count = n; S3.bulletI.instanceMatrix.needsUpdate = true;
+    n = 0; for (const b of ebullets) { if (n >= 400) break; M.makeTranslation(V.toWorld(b.x, b.y, 0.45, P3)); S3.ebI.setMatrixAt(n++, M); }
+    S3.ebI.count = n; S3.ebI.instanceMatrix.needsUpdate = true;
+    n = 0; const C = S3.col || (S3.col = new T.Color());
+    for (const l of loot) { if (n >= 300) break; Q.setFromAxisAngle(AX, t * 4 + l.x); M.compose(V.toWorld(l.x, l.y, 0.4 + Math.sin(t * 5 + l.y) * 0.05, P3), Q, SC); S3.lootI.setMatrixAt(n, M); C.set(l.type === 'cr' ? 0xffffff : 0x4ade80); S3.lootI.setColorAt(n++, C); }
+    S3.lootI.count = n; S3.lootI.instanceMatrix.needsUpdate = true; S3.lootI.instanceColor.needsUpdate = true;
+    // glow for shots
+    const ex = [];
+    for (const b of bullets) ex.push({ ...V.toWorld(b.x, b.y, 0.45, P3), color: b.drone ? '#38bdf8' : '#fde047', size: 0.5, a: 0.7 });
+    for (const b of ebullets) ex.push({ ...V.toWorld(b.x, b.y, 0.45, P3), color: '#f87171', size: 0.7, a: 0.9 });
+    V.extraParticles = ex.map((p) => ({ x: p.x, y: p.y, z: p.z, color: p.color, size: p.size, a: p.a }));
+    V.syncParticles(0.45);
+    V.render(dt);
 
-    for (const l of loot) {
-      const col = l.type === 'cr' ? '#fde047' : '#4ade80';
-      NKArcade.glow(c, l.x, l.y, 12, col, 0.5);
-      c.save(); c.translate(l.x, l.y); c.rotate(t * 4);
-      c.fillStyle = col; c.beginPath(); c.moveTo(0, -5); c.lineTo(4, 0); c.lineTo(0, 5); c.lineTo(-4, 0); c.closePath(); c.fill();
-      c.restore();
+    // ── overlay ──
+    V.drawFloaters(c, 1);
+    const boss = enemies.find((e) => e.type === 'boss');
+    if (boss) {
+      c.fillStyle = '#0009'; NKArcade.roundRect(c, W / 2 - 200, 50, 400, 10, 5); c.fill();
+      const bg = c.createLinearGradient(W / 2 - 200, 0, W / 2 + 200, 0); bg.addColorStop(0, '#f472b6'); bg.addColorStop(1, '#a78bfa');
+      c.fillStyle = bg; NKArcade.roundRect(c, W / 2 - 200, 50, 400 * Math.max(0, boss.hp / boss.max), 10, 5); c.fill();
+      c.fillStyle = '#fff'; c.font = '800 11px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('MOTHERSHIP', W / 2, 42);
     }
-    for (const e of enemies) drawEnemy(c, e);
-    for (const b of bullets) {
-      const col = b.drone ? '#38bdf8' : '#fde047';
-      NKArcade.glow(c, b.x, b.y, 10, col, 0.7);
-      c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(b.x, b.y); c.lineTo(b.x - b.vx * 0.012, b.y - b.vy * 0.012); c.stroke();
-    }
-    c.lineWidth = 1;
-    for (const b of ebullets) { NKArcade.glow(c, b.x, b.y, 14, '#f87171', 0.8); c.fillStyle = '#fff'; c.beginPath(); c.arc(b.x, b.y, 2.5, 0, 7); c.fill(); }
-    if (ship.sh > 0) {
-      for (let k = 0; k < up.drone; k++) {
-        const a = droneAng + k * Math.PI * 2 / up.drone, dx = ship.x + Math.cos(a) * 40, dy = ship.y + Math.sin(a) * 40;
-        NKArcade.glow(c, dx, dy, 14, '#38bdf8', 0.6);
-        c.fillStyle = '#e0f2fe'; c.beginPath(); c.arc(dx, dy, 4, 0, 7); c.fill();
-      }
-      if (!(ship.inv > 0 && Math.sin(t * 40) > 0)) {
-        const moving = Math.hypot(ship.vx, ship.vy) > 40;
-        c.save(); c.translate(ship.x, ship.y); c.rotate(ship.a);
-        const fl = 10 + (moving ? 10 : 4) + Math.random() * 6;
-        NKArcade.glow(c, -18, 0, fl, '#38bdf8', 0.8);
-        c.fillStyle = '#e0f2fe'; c.beginPath(); c.moveTo(-16, -3); c.lineTo(-16 - fl * 0.8, 0); c.lineTo(-16, 3); c.fill();
-        c.drawImage(shipSprite(), -20, -20, 48, 40);
-        c.restore();
-      }
-      c.strokeStyle = `rgba(56,189,248,${0.15 + 0.35 * ship.sh / ship.max})`; c.lineWidth = 2;
-      c.beginPath(); c.arc(ship.x, ship.y, 26, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ship.sh / ship.max); c.stroke(); c.lineWidth = 1;
-    }
-    P.draw(c); F.draw(c);
-    c.fillStyle = 'rgba(0,0,0,.5)'; NKArcade.roundRect(c, 14, H - 30, 330, 22, 8); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.55)'; NKArcade.roundRect(c, 14, H - 30, 330, 22, 8); c.fill();
     c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(20, H - 24, 200, 10);
     const sg = c.createLinearGradient(20, 0, 220, 0); sg.addColorStop(0, ship.sh / ship.max < 0.3 ? '#f87171' : '#0ea5e9'); sg.addColorStop(1, ship.sh / ship.max < 0.3 ? '#fca5a5' : '#a78bfa');
-    c.fillStyle = sg; c.fillRect(20, H - 24, 200 * ship.sh / ship.max, 10);
-    c.fillStyle = '#fff'; c.font = '700 11px system-ui'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(`SHIELD ${Math.ceil(ship.sh)}/${ship.max}`, 228, H - 19);
-    if (!mouse.moved && !touchMode && !autoFire && phase === 'fight') { c.fillStyle = 'rgba(255,255,255,.7)'; c.textAlign = 'center'; c.fillText('Aim with the mouse · hold click to fire · F toggles auto-fire', W / 2, H - 50); }
-    if (bombFlash > 0) { c.fillStyle = `rgba(255,240,200,${bombFlash})`; c.fillRect(0, 0, W, H); }
+    c.fillStyle = sg; c.fillRect(20, H - 24, 200 * Math.max(0, ship.sh) / ship.max, 10);
+    c.fillStyle = '#fff'; c.font = '700 11px system-ui'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(`SHIELD ${Math.ceil(Math.max(0, ship.sh))}/${ship.max}`, 228, H - 19);
+    if (!mouse.moved && !touchMode && !autoFire && phase === 'fight') { c.fillStyle = 'rgba(255,255,255,.75)'; c.textAlign = 'center'; c.fillText('Aim with the mouse · hold click to fire · F toggles auto-fire', W / 2, H - 50); }
+    if (bombFlash > 0) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = `rgba(255,240,200,${bombFlash})`; c.fillRect(0, 0, c.canvas.width, c.canvas.height); c.restore(); }
     if (phase === 'fight' && waveT > 0.3) {
       c.globalAlpha = Math.min(1, waveT);
       NKArcade.glowText(c, wave % 5 === 0 ? `⚠ WAVE ${wave} — MOTHERSHIP` : `WAVE ${wave}`, W / 2, H / 2 - 120, 44, wave % 5 === 0 ? '#f87171' : '#a78bfa');
       c.globalAlpha = 1;
     }
     if (phase === 'shop') drawShop(c);
-  }
-
-  function drawEnemy(c, e) {
-    const flash = e.hit > 0;
-    if (e.type.startsWith('rock')) {
-      if (!e.img) e.img = makeRock(e);
-      c.save(); c.translate(e.x, e.y); c.rotate(e.a);
-      c.drawImage(e.img, -e.img.s / 2, -e.img.s / 2, e.img.s, e.img.s);
-      c.restore();
-      if (flash) NKArcade.glow(c, e.x, e.y, e.r * 1.2, '#ffffff', 0.5);
-      return;
-    }
-    if (e.type === 'boss') {
-      NKArcade.glow(c, e.x, e.y, e.r * 2.6, '#a78bfa', 0.35);
-      c.save(); c.translate(e.x, e.y);
-      const hg = c.createLinearGradient(0, -e.r * 0.7, 0, e.r * 0.7);
-      hg.addColorStop(0, flash ? '#fff' : '#6366f1'); hg.addColorStop(0.5, '#312e81'); hg.addColorStop(1, '#0f0a2e');
-      c.fillStyle = hg; c.beginPath(); c.ellipse(0, 0, e.r * 1.6, e.r * 0.62, 0, 0, 7); c.fill();
-      c.strokeStyle = 'rgba(199,210,254,.5)'; c.lineWidth = 2; c.stroke();
-      const dg = c.createRadialGradient(-10, -24, 2, 0, -12, e.r * 0.7); dg.addColorStop(0, '#f5f3ff'); dg.addColorStop(0.4, '#a78bfa'); dg.addColorStop(1, '#4c1d95');
-      c.fillStyle = dg; c.beginPath(); c.ellipse(0, -12, e.r * 0.7, e.r * 0.45, 0, Math.PI, 0); c.fill();
-      for (let i = 0; i < 10; i++) { const a = A.time * 2 + i * Math.PI / 5; const lx = Math.cos(a) * e.r * 1.3, ly = Math.sin(a) * e.r * 0.42 + 6; NKArcade.glow(c, lx, ly, 10, i % 2 ? '#f472b6' : '#fde047', 0.9); }
-      c.restore();
-      c.fillStyle = '#0009'; NKArcade.roundRect(c, W / 2 - 200, 50, 400, 10, 5); c.fill();
-      const bg = c.createLinearGradient(W / 2 - 200, 0, W / 2 + 200, 0); bg.addColorStop(0, '#f472b6'); bg.addColorStop(1, '#a78bfa');
-      c.fillStyle = bg; NKArcade.roundRect(c, W / 2 - 200, 50, 400 * Math.max(0, e.hp / e.max), 10, 5); c.fill();
-      c.fillStyle = '#fff'; c.font = '800 11px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('MOTHERSHIP', W / 2, 42);
-      return;
-    }
-    c.save(); c.translate(e.x, e.y);
-    if (e.type === 'chaser' || e.type === 'mini') {
-      const col = e.type === 'mini' ? '#c084fc' : '#ef4444';
-      NKArcade.glow(c, 0, 0, e.r * 2, col, 0.3);
-      c.rotate(e.a);
-      const sc = e.r / 14;
-      c.drawImage(fighterSprite(col, e.type), -14 * sc, -14 * sc, 32 * sc, 28 * sc);
-    } else if (e.type === 'gunner') {
-      c.rotate(A.time * 1.5);
-      c.drawImage(gunnerSprite(), -22, -22, 44, 44);
-    } else if (e.type === 'splitter') {
-      c.rotate(A.time * -2);
-      for (let i = 0; i < 4; i++) { c.rotate(Math.PI / 2); c.drawImage(podSprite(11, 'sp'), e.r * 0.45 - 13, -13, 26, 26); }
-    }
-    c.restore();
-    if (flash) NKArcade.glow(c, e.x, e.y, e.r * 1.4, '#ffffff', 0.6);
   }
 
   function drawShop(c) {

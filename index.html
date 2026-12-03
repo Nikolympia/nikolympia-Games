@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
   <title>Nikolympia — Game hub · Play free browser games now</title>
-  <meta name="description" content="12 free browser games with live global leaderboards: snake, falling blocks, brick breaker, space shooter, runner, 2048, tower defense, roguelike and more. No install — level up across every game.">
+  <meta name="description" content="13 free browser games in real 3D with live global leaderboards: snake, falling blocks, brick breaker, space shooter, runner, 2048, tower defense, roguelike and more. No install — level up across every game.">
   <meta name="keywords" content="game hub, play now, free games, browser games, online games, html5 games, nikolympia, idle games, roguelike, leaderboards">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
   <meta property="og:title" content="Nikolympia — Game hub · Play now (free browser games)">
@@ -27,6 +27,10 @@
     <div class="nav-inner">
       <a href="index.html" class="nav-logo">NIKOLYMPIA</a>
       <button class="nav-toggle" aria-label="Menu" onclick="document.querySelector('.nav-links').classList.toggle('open')">&#9776;</button>
+      <label class="nav-search" title="Search games">
+        <span aria-hidden="true">&#128269;</span>
+        <input type="search" id="nav-search" placeholder="Search 13 games…" aria-label="Search games" autocomplete="off">
+      </label>
       <ul class="nav-links">
         <li><a href="index.html" class="active">Home</a></li>
         <li><a href="#games">Games</a></li>
@@ -40,27 +44,43 @@
     </div>
   </nav>
 
-  <section class="hero-v2">
-    <div class="hero-v2-inner">
-      <div class="hero-v2-copy">
-        <p class="hero-eyebrow">Global boards · Instant play · No install</p>
-        <h1 class="hero-headline">Climb the board.<span class="hero-accent"> Steal #1.</span> One more run.</h1>
-        <p class="hero-sub">13 games — including a <a href="games/strike/">3D multiplayer shooter</a> to play with friends — a global leaderboard on every one, XP and achievements that follow you across the whole arcade — zero download. Someone’s name is on top. Make it yours.</p>
-        <p class="hero-live-teaser" id="hero-live-teaser" hidden aria-live="polite"></p>
-        <ul class="hero-trust" aria-label="Highlights">
-          <li>13 games · 3D multiplayer · 80+ achievements</li><li>Real players, real ranks</li>
-          <li>Fast runs — instant retry</li>
-          <li>Optional account — your name on the board</li>
-        </ul>
-        <div class="hero-ctas">
-          <a href="#games" class="btn btn-hero-primary" id="hero-play-main">▶ Jump in</a>
-          <a href="#scores" class="btn btn-hero-secondary">Beat #1 →</a>
-        </div>
-      </div>
-      <aside class="hero-games" id="hero-games-slot" aria-label="Play any game"></aside>
+  <section class="spotlight" aria-label="Featured games">
+    <div class="spotlight-inner">
+      <div class="spot-stage" id="spot-stage" aria-live="polite"></div>
+      <aside class="spot-side">
+        <p class="spot-kicker">13 free games · real 3D · live leaderboards · no install</p>
+        <h1 class="spot-headline">Pick a game.<span> Steal #1.</span></h1>
+        <div class="spot-list" id="spot-list"></div>
+        <a href="#games" class="spot-all">Browse all games &#8595;</a>
+      </aside>
     </div>
   </section>
+  <section id="games" class="section section-games">
+    <div class="section-inner">
+      <div class="games-toolbar games-toolbar--sticky">
+        <div class="games-chips" id="games-chips" role="toolbar" aria-label="Filter games"></div>
+        <input type="search" id="games-search" class="games-search" placeholder="Search games…" aria-label="Search games">
+      </div>
+      <div class="games-grid" id="all-games-grid"></div>
+    </div>
+  </section>
+  <div id="recent-section" class="section section-recent" style="display:none">
+    <div class="section-inner">
+      <div class="section-header">
+        <h2 class="section-title">&#128338; Jump back in</h2>
+      </div>
+      <div class="game-row"></div>
+    </div>
+  </div>
 
+  <div id="liked-section" class="section" style="display:none">
+    <div class="section-inner">
+      <div class="section-header">
+        <h2 class="section-title">&#9829; Your likes</h2>
+      </div>
+      <div class="game-row"></div>
+    </div>
+  </div>
   <section class="section profile-section" id="profile" aria-label="Your arcade profile">
     <div class="section-inner">
       <div class="profile-card" id="nk-profile-card"></div>
@@ -84,23 +104,7 @@
     </div>
   </section>
 
-  <div id="recent-section" class="section section-recent" style="display:none">
-    <div class="section-inner">
-      <div class="section-header">
-        <h2 class="section-title">&#128338; Resume</h2>
-      </div>
-      <div class="game-row"></div>
-    </div>
-  </div>
 
-  <div id="liked-section" class="section" style="display:none">
-    <div class="section-inner">
-      <div class="section-header">
-        <h2 class="section-title">&#9829; Your likes</h2>
-      </div>
-      <div class="game-row"></div>
-    </div>
-  </div>
 
   <section class="section home-site-note" aria-label="About this site">
     <div class="section-inner">
@@ -177,19 +181,7 @@
     </div>
   </section>
 
-  <section id="games" class="section section-games">
-    <div class="section-inner">
-      <div class="section-header">
-        <h2 class="section-title">All games</h2>
-        <a href="leaderboards.html" class="section-link">Leaderboards →</a>
-      </div>
-      <div class="games-toolbar">
-        <div class="games-chips" id="games-chips" role="toolbar" aria-label="Filter games"></div>
-        <input type="search" id="games-search" class="games-search" placeholder="Search games…" aria-label="Search games">
-      </div>
-      <div class="games-grid" id="all-games-grid"></div>
-    </div>
-  </section>
+
 
   <section class="section section-coming" aria-label="Coming soon">
     <div class="section-inner">

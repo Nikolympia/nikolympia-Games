@@ -1284,6 +1284,15 @@ function startGame(charId){
 
 // ──── RENDER ────
 function render(){
+  // Real-time 3D world (void3d.js). Falls back to the classic 2D renderer if WebGL is unavailable.
+  if(window.VOID3D&&window.VOID3D.ready){
+    ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+    try{window.VOID3D.frame(ctx)}catch(e){console.error(e)}
+    ctx.restore();
+  }else render2DWorld();
+  renderHUD();
+}
+function render2DWorld(){
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.fillStyle='#080818';ctx.fillRect(0,0,W,H);
   const ox=-camera.x+W/2+camera.sx,oy=-camera.y+H/2+camera.sy;
@@ -1407,7 +1416,8 @@ function render(){
     ctx.font=`bold ${14+(1-al)*6}px system-ui`;ctx.fillStyle=d.col;ctx.textAlign='center';
     ctx.fillText(d.val,d.x,d.y)}
   ctx.globalAlpha=1;ctx.restore();
-
+}
+function renderHUD(){
   // ── HUD ──
   ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
 

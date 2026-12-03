@@ -1,0 +1,6 @@
+3D assets used by the Nikolympia arcade (all free to use):
+- Textures & HDR skies: Poly Haven (CC0) — polyhaven.com; three.js example textures (MIT/CC0 sources) — github.com/mrdoob/three.js
+- Earth/Moon textures: three.js examples (NASA-derived, public domain)
+- Models: Khronos glTF Sample Assets (Avocado, Lantern, Scattering Skull, Pot of Coals, Water Bottle, Fox — CC0/CC-BY 4.0, see github.com/KhronosGroup/glTF-Sample-Assets)
+- Animated characters: three.js examples (Soldier, X Bot, Robot Expressive, Horse, Parrot) — github.com/mrdoob/three.js/tree/dev/examples/models
+- Kenney game assets (coin, flag, flying drone) — CC0, kenney.nl

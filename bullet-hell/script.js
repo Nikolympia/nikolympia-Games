@@ -132,7 +132,7 @@
   let run = createRunProfile();
 
   const canvas = document.getElementById('game');
-  const ctx = canvas.getContext('2d', { alpha: false });
+  const ctx = canvas.getContext('2d', { alpha: true });
   const overlay = document.getElementById('overlay');
   const elTime = document.getElementById('time-display');
   const elBest = document.getElementById('best-display');
@@ -912,22 +912,29 @@
     ctx.fillRect(0, 0, CONFIG.CANVAS_W, CONFIG.CANVAS_H);
   }
 
+  /** Real-time 3D playfield (bh3d.js) when available; classic 2D otherwise. */
+  function drawAll() {
+    if (window.BH3D && window.BH3D.ready) {
+      ctx.clearRect(0, 0, CONFIG.CANVAS_W, CONFIG.CANVAS_H);
+      try { window.BH3D.frame({ bullets, player, focus: !!(keys['shift'] || keys['shiftleft'] || keys['shiftright']), t: survivalTime, phase, ctx }); } catch (e) { console.error(e); }
+      return;
+    }
+    drawBackground();
+    drawBullets();
+    drawPlayer();
+    drawVignette();
+  }
+
   function tick(ts) {
     if (phase === 'menu' || phase === 'dead') {
       lastTs = ts;
-      drawBackground();
-      drawBullets();
-      drawPlayer();
-      drawVignette();
+      drawAll();
       requestAnimationFrame(tick);
       return;
     }
     if (phase === 'paused') {
       lastTs = ts;
-      drawBackground();
-      drawBullets();
-      drawPlayer();
-      drawVignette();
+      drawAll();
       requestAnimationFrame(tick);
       return;
     }
@@ -942,10 +949,7 @@
 
     if (checkHitAndGraze(dt)) {
       die();
-      drawBackground();
-      drawBullets();
-      drawPlayer();
-      drawVignette();
+      drawAll();
       requestAnimationFrame(tick);
       return;
     }
@@ -955,10 +959,7 @@
     elTime.textContent = survivalTime.toFixed(2);
     elGraze.textContent = String(Math.floor(grazeTotal));
 
-    drawBackground();
-    drawBullets();
-    drawPlayer();
-    drawVignette();
+    drawAll();
 
     requestAnimationFrame(tick);
   }

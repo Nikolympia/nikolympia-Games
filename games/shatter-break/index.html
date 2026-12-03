@@ -10,9 +10,11 @@
   <link rel="canonical" href="https://nikolympiagames.com/games/shatter-break/">
   <meta property="og:title" content="Shatter Break — Nikolympia Games">
   <meta property="og:description" content="Brick breaker with lasers, fireballs, multiball, TNT bricks and a boss every 5 stages. Global leaderboard.">
-  <meta property="og:image" content="https://nikolympiagames.com/games/shatter-break/cover.svg">
+  <meta property="og:image" content="https://nikolympiagames.com/covers/shatter-break.jpg">
   <meta property="og:url" content="https://nikolympiagames.com/games/shatter-break/">
   <link rel="stylesheet" href="../nk-arcade.css">
+  <script type="importmap">{"imports":{"three":"../lib3d/three.module.min.js"}}</script>
+  <link rel="modulepreload" href="../nk3d.js">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Shatter Break","url":"https://nikolympiagames.com/games/shatter-break/","description":"Brick breaker with lasers, fireballs, multiball, TNT bricks and a boss every 5 stages. Global leaderboard.","gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Nikolympia Games"}}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6748990540318826" crossorigin="anonymous"></script>
 </head>
@@ -23,6 +25,6 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="../../firebase-config.js"></script>
   <script src="../nk-arcade.js"></script>
-  <script src="game.js"></script>
+  <script type="module" src="game.js"></script>
 </body>
 </html>

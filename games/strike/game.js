@@ -95,6 +95,18 @@ function initMenu() {
   const params = new URLSearchParams(location.search);
   if (params.get('room')) { $('#join-code').value = params.get('room').toUpperCase(); $('#join-code').focus(); }
   if (matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches) $('#mobile-note').classList.remove('hidden');
+  // play-mode cards (Online / Vs Bots / Private)
+  document.querySelectorAll('[data-pm]').forEach((b) => b.addEventListener('click', () => { sfx('click'); setPlayMode(b.dataset.pm); }));
+  setPlayMode(params.get('room') ? 'private' : (S.pm || 'online'));
+  document.querySelectorAll('[data-qm]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.qm === (S.qm || 'any'));
+    b.addEventListener('click', () => { S.qm = b.dataset.qm; saveSettings(); sfx('click'); document.querySelectorAll('[data-qm]').forEach((x) => x.classList.toggle('active', x === b)); });
+  });
+  $('#btn-quick').addEventListener('click', () => quickMatch());
+  $('#q-cancel').addEventListener('click', () => leave());
+  $('#q-bots').addEventListener('click', () => { try { if (G.net) G.net.leave(); } catch {} location.href = location.pathname + '?play=bots'; });
+  if (params.get('play') === 'bots') setTimeout(() => startSession('offline'), 50);
+  refreshOnlineCount(); setInterval(() => { if (!G.net && !$('#menu').classList.contains('hidden')) refreshOnlineCount(); }, 20000);
   $('#btn-practice').addEventListener('click', () => startSession('offline'));
   $('#btn-create').addEventListener('click', () => startSession('online'));
   $('#btn-local').addEventListener('click', () => startSession('local'));
@@ -225,7 +237,7 @@ async function loadLeaderboard() {
     el.innerHTML = rows.length ? '<ol>' + rows.map((r) => `<li><span>${esc(r.name)}</span><small>${esc(r.text || '')}</small><b>${Number(r.score).toLocaleString()}</b></li>`).join('') + '</ol>' : '<p class="dim">No scores yet — be the first!</p>';
   } catch { el.innerHTML = '<p class="dim">Leaderboard unavailable.</p>'; }
 }
-function show(id) { document.querySelector('.back').classList.toggle('hidden', id === '#hud'); for (const s of ['#menu', '#lobby', '#hud']) $(s).classList.toggle('hidden', s !== id); if (id !== '#menu') closeLocker(); }
+function show(id) { document.querySelector('.back').classList.toggle('hidden', id === '#hud' || id === '#queue'); for (const s of ['#menu', '#lobby', '#queue', '#hud']) $(s).classList.toggle('hidden', s !== id); if (id !== '#menu') closeLocker(); }
 function err(msg) { $('#menu-err').textContent = msg; $('#menu-err').classList.toggle('hidden', !msg); }
 
 // ═══ Sessions ═════════════════════════════════════════════════════════════
@@ -266,11 +278,121 @@ window.addEventListener('beforeunload', (ev) => {
   if (G.inMatch && G.me && !endShown) { ev.preventDefault(); ev.returnValue = ''; }
 });
 window.addEventListener('pagehide', () => { try { if (G.net) G.net.leave(); } catch {} });
+// ═══ Matchmaking (public online rooms) ═════════════════════════════════════
+// Public rooms live in fixed slots (QA1…QA6 for Arsenal, QF1… FFA, QT1… TDM) so players find each other with no code.
+// The host keeps a heartbeat (meta.hb); a slot whose heartbeat is older than SLOT_FRESH is free to claim.
+const QM = { slots: 6, cap: 10, fresh: 15000, letter: { arsenal: 'A', dm: 'F', tdm: 'T' } };
+const mmKind = () => (new URLSearchParams(location.search).get('mm') === 'local' ? 'local' : 'online');
+const slotCode = (mode, n) => 'Q' + QM.letter[mode] + n;
+function setPlayMode(pm) {
+  S.pm = pm; saveSettings();
+  document.querySelectorAll('[data-pm]').forEach((b) => b.classList.toggle('active', b.dataset.pm === pm));
+  $('#pm-online').classList.toggle('hidden', pm !== 'online');
+  $('#pm-shared').classList.toggle('hidden', pm === 'online');
+  $('#pm-bots').classList.toggle('hidden', pm !== 'bots');
+  $('#pm-private').classList.toggle('hidden', pm !== 'private');
+  err('');
+}
+async function scanSlots(net, modes) {
+  const jobs = [];
+  for (const m of modes) for (let n = 1; n <= QM.slots; n++) { const code = slotCode(m, n); jobs.push(net.peek(code).then((meta) => ({ code, mode: m, meta })).catch(() => ({ code, mode: m, meta: null }))); }
+  const res = await Promise.all(jobs);
+  const now = net.now ? Date.now() + (net._off || net.clockOffset || 0) : Date.now();
+  return res.map((r) => ({ ...r, live: !!(r.meta && r.meta.public && r.meta.hb && now - r.meta.hb < QM.fresh) }));
+}
+async function refreshOnlineCount() {
+  const el = $('#online-count'); if (!el) return;
+  try {
+    const net = createNet(mmKind(), 'peek-' + G.myId);
+    const slots = await scanSlots(net, ['arsenal', 'dm', 'tdm']);
+    const n = slots.filter((x) => x.live).reduce((a, x) => a + (x.meta.humans || 1), 0);
+    el.textContent = n > 0 ? n + ' ONLINE' : 'LIVE';
+  } catch { el.textContent = 'LIVE'; }
+}
+async function quickMatch() {
+  err(''); setName(nameIn.value || ''); sfx('level');
+  const pref = S.qm || 'any';
+  const modes = pref === 'any' ? ['arsenal', 'dm', 'tdm'] : [pref];
+  queueUI({ title: 'Finding a match…', sub: 'Looking for players online', searching: true });
+  show('#queue'); qStart = Date.now();
+  const net = createNet(mmKind(), G.myId);
+  try {
+    setBusy(true);
+    const slots = await scanSlots(net, modes);
+    // best room: someone waiting for an opponent first, then running matches with free spots
+    const open = slots.filter((x) => x.live && (x.meta.humans || 1) < QM.cap)
+      .sort((a, b) => ((b.meta.state === 'lobby' || b.meta.state === 'countdown') - (a.meta.state === 'lobby' || a.meta.state === 'countdown')) || ((b.meta.humans || 1) - (a.meta.humans || 1)));
+    G.net = net; wireNet(net);
+    for (const r of open) {
+      try { await net.join(r.code, myRecord()); G.isHost = false; afterJoin(r.code, net.kind); return; }
+      catch (e) { console.warn('join failed', r.code, e); }
+    }
+    // nobody around: open a public room and wait
+    const mode = pref === 'any' ? (S.mode && QM.letter[S.mode] ? S.mode : 'arsenal') : pref;
+    const order = [...Array(QM.slots).keys()].map((i) => i + 1);
+    for (const n of order) {
+      const meta = { mode, map: pickMap(), bots: 0, diff: 'normal', state: 'lobby', round: 0, public: true, humans: 1, endAt: Date.now() + MATCH_SECONDS[mode] * 1000 };
+      const code = await net.claim(slotCode(mode, n), meta, myRecord(), QM.fresh);
+      if (code) { G.isHost = true; afterJoin(code, net.kind); return; }
+    }
+    throw new Error('All public rooms are busy right now — try again in a moment, or create a private match.');
+  } catch (e) {
+    console.error(e); G.net = null; show('#menu'); setPlayMode('online');
+    err((e && e.message) || String(e));
+  } finally { setBusy(false); }
+}
+let qStart = 0, qTipT = 0;
+function queueUI(o) {
+  if (o.title != null) $('#q-title').textContent = o.title;
+  if (o.sub != null) $('#q-sub').textContent = o.sub;
+}
+function renderQueue() {
+  if (!G.net) return;
+  const m = G.net.meta || {};
+  const humans = Object.entries(G.net.players || {}).filter(([, r]) => r && !r.bot);
+  $('#q-count').textContent = humans.length;
+  $('#q-mode').textContent = MODE_NAMES[m.mode || 'arsenal'];
+  $('#q-map').textContent = (MAP_LIST.find((x) => x.id === m.map) || {}).name || '';
+  const lp = humans.map(([id, r]) => `<li>${esc(r.name)}${id === G.myId ? ' (you)' : ''}</li>`).join('');
+  if ($('#q-players').innerHTML !== lp) $('#q-players').innerHTML = lp;
+  const counting = m.state === 'countdown';
+  $('#queue .radar').classList.toggle('found', counting || humans.length >= 2);
+  $('#q-count-big').classList.toggle('hidden', !counting);
+  if (m.state === 'ended' && lastRound === -1) queueUI({ title: 'Joining match…', sub: 'A round is finishing — you’ll drop into the next one in a few seconds.' });
+  else if (counting) queueUI({ title: 'Player found!', sub: 'Match starting…' });
+  else if (humans.length >= 2) queueUI({ title: 'Player found!', sub: 'Getting ready…' });
+  else queueUI({ title: 'Waiting for players…', sub: 'You’re in an online room. The match starts as soon as someone joins.' });
+}
+function queueTick() {
+  if ($('#queue').classList.contains('hidden')) return;
+  const s = Math.floor((Date.now() - qStart) / 1000);
+  $('#q-time').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  const m = G.net && G.net.meta;
+  if (m && m.state === 'countdown') $('#q-count-big').textContent = Math.max(1, Math.ceil(((m.startAt || 0) - G.net.now()) / 1000));
+  if (Date.now() - qTipT > 4500) { qTipT = Date.now(); $('#q-tip').textContent = '💡 ' + TIPS[(Math.random() * TIPS.length) | 0]; }
+}
+setInterval(queueTick, 250);
+// host duties for public rooms: heartbeat, auto start when a 2nd player joins
+setInterval(() => {
+  const net = G.net; if (!net || !G.isHost || !net.meta || !net.meta.public) return;
+  const m = net.meta, now = net.now();
+  const humans = Object.values(net.players || {}).filter((r) => r && !r.bot).length;
+  const upd = {};
+  if (!m.hb || now - m.hb > 3000) upd.hb = now;
+  if (m.humans !== humans) upd.humans = humans;
+  if (m.state === 'lobby' && humans >= 2) Object.assign(upd, { state: 'countdown', startAt: now + 5000 });
+  if (m.state === 'countdown' && humans < 2) Object.assign(upd, { state: 'lobby' });
+  if (Object.keys(upd).length) net.setMeta(upd);
+  if (m.state === 'countdown' && humans >= 2 && now >= (m.startAt || 0)) hostStartMatch();
+}, 1000);
+
 function hostStartMatch() {
   if (!G.isHost) return;
   const m = G.net.meta;
   const nextMap = m.round > 0 ? MAP_LIST[(MAP_LIST.findIndex((x) => x.id === m.map) + 1) % MAP_LIST.length].id : m.map;
-  G.net.setMeta({ state: 'playing', map: nextMap, round: (m.round || 0) + 1, endAt: G.net.now() + MATCH_SECONDS[m.mode || 'arsenal'] * 1000, winner: null });
+  const extra = {};
+  if (m.public) { const humans = Object.values(G.net.players || {}).filter((r) => r && !r.bot).length; extra.bots = Math.max(0, 4 - humans); }
+  G.net.setMeta({ state: 'playing', map: nextMap, round: (m.round || 0) + 1, endAt: G.net.now() + MATCH_SECONDS[m.mode || 'arsenal'] * 1000, winner: null, ...extra });
 }
 
 // ═══ Net wiring ═══════════════════════════════════════════════════════════
@@ -291,9 +413,9 @@ function onPlayers(players) {
   const m = G.net.meta || {};
   if (m.host && !(players || {})[m.host]) {
     const humans = Object.entries(players).filter(([, r]) => r && !r.bot).sort((a, b) => (a[1].joined || 0) - (b[1].joined || 0));
-    if (humans.length && humans[0][0] === G.myId) { G.net.setMeta({ host: G.myId }); toast('You are now the host.'); }
+    if (humans.length && humans[0][0] === G.myId) { G.isHost = true; G.net.setMeta({ host: G.myId, hb: G.net.now() }); toast('You are now the host.'); if (G.inMatch && G.net.meta.state === 'playing') setTimeout(syncBots, 300); }
   }
-  renderLobby();
+  renderLobby(); renderQueue();
 }
 function onMeta(m) {
   if (!m) return;
@@ -301,6 +423,8 @@ function onMeta(m) {
   if (!G.me) return;
   renderLobby();
   if (m.map && m.map !== curMapId) switchMap(m.map);
+  if (m.public && (m.state === 'lobby' || m.state === 'countdown')) { G.inMatch = false; if ($('#queue').classList.contains('hidden')) qStart = Date.now(); show('#queue'); renderQueue(); return; }
+  if (m.public && m.state === 'ended' && lastRound === -1) { show('#queue'); renderQueue(); return; }
   if (m.state === 'lobby') { G.inMatch = false; show('#lobby'); return; }
   if (m.state === 'playing') {
     if (m.round !== lastRound) { lastRound = m.round; beginRound(); }

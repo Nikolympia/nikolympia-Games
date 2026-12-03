@@ -78,7 +78,7 @@ class Local extends Base {
     this.meta = { ...meta, host: this.id };
     this.players[this.id] = me;
     this.ch.postMessage({ k: 'meta', meta: this.meta });
-    this.emit('meta', this.meta); this.emit('players', this.players);
+    this.emit('meta', this.meta); this.emit('players', this.players); this._pub();
     return code;
   }
   async join(code, me) {
@@ -94,10 +94,21 @@ class Local extends Base {
   removePlayer(pid) { delete this.players[pid]; this.ch.postMessage({ k: 'remove', pid }); this.emit('players', this.players); }
   sendState(pid, s) { this.ch.postMessage({ k: 'state', pid, s, owner: this.id }); }
   sendEvent(ev) { ev.t = this.now(); this.ch.postMessage({ k: 'event', ev, from: this.id }); setTimeout(() => this.emit('event', ev), 0); }
-  setMeta(fields) { this.meta = { ...this.meta, ...fields }; this.ch.postMessage({ k: 'meta', meta: this.meta }); this.emit('meta', this.meta); }
+  setMeta(fields) { this.meta = { ...this.meta, ...fields }; this.ch.postMessage({ k: 'meta', meta: this.meta }); this.emit('meta', this.meta); this._pub(); }
+  _pub() { if (this.meta.public && this.code) try { localStorage.setItem('nk-strike-pub-' + this.code, JSON.stringify(this.meta)); } catch {} }
+  // ── matchmaking (public rooms live in fixed slots) ──
+  async peek(code) { try { return JSON.parse(localStorage.getItem('nk-strike-pub-' + code) || 'null'); } catch { return null; } }
+  async claim(code, meta, me, fresh) {
+    const cur = await this.peek(code);
+    if (cur && cur.hb && Date.now() - cur.hb < fresh) return null;
+    const m = { ...meta, code, hb: Date.now() };
+    try { localStorage.setItem('nk-strike-pub-' + code, JSON.stringify({ ...m, host: this.id })); } catch {}
+    return this.create(m, me);
+  }
   leave() {
     if (!this.ch) return;
     for (const [pid, p] of Object.entries(this.players)) if (pid === this.id || p.owner === this.id) this.ch.postMessage({ k: 'remove', pid });
+    if (this.meta.public && Object.entries(this.players).filter(([k, r]) => k !== this.id && r && !r.bot && r.owner !== this.id).length === 0) try { localStorage.removeItem('nk-strike-pub-' + this.code); } catch {}
     clearInterval(this.timer); this.ch.close(); this.ch = null;
   }
 }
@@ -168,6 +179,26 @@ class Online extends Base {
     setTimeout(() => ref.remove(), 5000);
   }
   setMeta(fields) { if (this.root) this.root.child('meta').update(fields); }
+  // ── matchmaking (public rooms live in fixed slots so nobody needs a code) ──
+  async peek(code) {
+    const db = this._db();
+    if (this._off == null) { try { this._off = (await db.ref('.info/serverTimeOffset').once('value')).val() || 0; } catch { this._off = 0; } this.clockOffset = this._off; }
+    const s = await db.ref('strike/' + code + '/meta').once('value');
+    return s.val();
+  }
+  async claim(code, meta, me, fresh) {
+    const db = this._db();
+    const now = Date.now() + (this._off || 0);
+    const res = await db.ref('strike/' + code + '/meta').transaction((cur) => {
+      if (cur && cur.hb && now - cur.hb < fresh) return; // someone is hosting it
+      return { ...meta, code, host: this.id, created: now, hb: now };
+    });
+    if (!res.committed) return null;
+    await Promise.all(['players', 'state', 'events'].map((k) => db.ref('strike/' + code + '/' + k).remove().catch(() => {})));
+    await this._attach(code);
+    await this.root.child('players/' + this.id).set(me);
+    return code;
+  }
   leave() {
     if (!this.root) return;
     for (const [pid, p] of Object.entries(this.players)) if (pid === this.id || (p && p.owner === this.id)) this.removePlayer(pid);

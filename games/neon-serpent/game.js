@@ -1,8 +1,10 @@
-/* Neon Serpent — snake with combos, power-ups, hunters, levels and 3 modes. */
+/* Neon Serpent — snake with combos, power-ups, hunters, levels and 3 modes. Rendered in real-time 3D (NK3D). */
+import NK3D from '../nk3d.js';
 (function () {
   'use strict';
   const COLS = 32, ROWS = 24, CELL = 25;
   const A = NKArcade.create({
+    three: true,
     id: 'neon-serpent',
     collection: 'neon_serpent_leaderboard',
     title: 'Neon Serpent',
@@ -322,167 +324,292 @@
     A.hud(`<span class="nk-h"><span>Score</span><b>${Math.floor(score).toLocaleString()}</b></span><span class="nk-h"><span>Lv</span><b>${level}</b></span><span class="nk-h"><span>Len</span><b>${snake.length}</b></span>${combo > 1 ? `<span class="nk-h"><span>Combo</span><b>×${combo}</b></span>` : ''}${eff ? `<span class="nk-h">${eff}</span>` : ''}`);
   }
 
-  // ─── Render ───
-  const HUES = 16;
-  function segSprite(i) {
-    return NKArcade.sprite('seg' + i, 40, 40, (g) => {
-      const hue = 150 - i * 5;
-      const gr = g.createRadialGradient(15, 13, 2, 20, 20, 20);
-      gr.addColorStop(0, `hsl(${hue},100%,85%)`);
-      gr.addColorStop(0.35, `hsl(${hue},90%,58%)`);
-      gr.addColorStop(1, `hsl(${hue + 20},90%,22%)`);
-      g.fillStyle = gr; g.beginPath(); g.arc(20, 20, 19, 0, Math.PI * 2); g.fill();
-      g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); g.ellipse(14, 12, 6, 3.5, -0.6, 0, Math.PI * 2); g.fill();
-    });
-  }
-  function orbSprite(col, key) {
-    return NKArcade.sprite('orb' + key, 40, 40, (g) => {
-      const gr = g.createRadialGradient(15, 14, 1, 20, 20, 18);
-      gr.addColorStop(0, '#fff'); gr.addColorStop(0.3, col); gr.addColorStop(1, NKArcade.shade(col, -0.6));
-      g.fillStyle = gr; g.beginPath(); g.arc(20, 20, 17, 0, Math.PI * 2); g.fill();
-      g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 1.5; g.beginPath(); g.arc(20, 20, 15, 3.6, 5.2); g.stroke();
-    });
-  }
-  function wallSprite() {
-    return NKArcade.sprite('wall', CELL, CELL, (g) => {
-      const gr = g.createLinearGradient(0, 0, 0, CELL);
-      gr.addColorStop(0, '#3b4a63'); gr.addColorStop(1, '#151c28');
-      g.fillStyle = gr; g.fillRect(0, 0, CELL, CELL);
-      g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, 0, CELL, 2); g.fillRect(0, 0, 2, CELL);
-      g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, CELL - 2, CELL, 2); g.fillRect(CELL - 2, 0, 2, CELL);
-      g.fillStyle = 'rgba(148,163,184,.5)';
-      [[5, 5], [CELL - 7, 5], [5, CELL - 7], [CELL - 7, CELL - 7]].forEach(([x, y]) => g.fillRect(x, y, 2, 2));
-      g.strokeStyle = 'rgba(244,114,182,.35)'; g.beginPath(); g.moveTo(6, CELL / 2); g.lineTo(CELL - 6, CELL / 2); g.stroke();
-    });
-  }
-  function background(g, w, h) {
-    const gr = g.createRadialGradient(w / 2, h * 0.4, 50, w / 2, h / 2, w * 0.75);
-    gr.addColorStop(0, '#0b1f1a'); gr.addColorStop(0.6, '#060d12'); gr.addColorStop(1, '#020406');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    // floor tiles
-    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-      g.fillStyle = (x + y) % 2 ? 'rgba(74,222,128,.025)' : 'rgba(34,211,238,.02)';
-      g.fillRect(x * CELL + 1, y * CELL + 1, CELL - 2, CELL - 2);
+  // ─── Render (real-time 3D via NK3D) ───
+  const POWER_HEX = { ghost: 0xc4b5fd, magnet: 0xf87171, slow: 0x38bdf8, double: 0xfbbf24 };
+  let V = null, T = null, S3 = null;
+  NK3D.setup(A, {
+    unit: CELL, hdr: 'potsdamer_platz', bg: 'hdr', bgBlur: 0.35, bgIntensity: 0.5, exposure: 1.1, envIntensity: 0.9,
+    sun: 2.6, sunDir: [-0.45, 1, 0.6], hemi: 0.45,
+    camera: { tilt: 36, margin: 1.0, fov: 36 },
+    bloom: { strength: 0.55, radius: 0.45, threshold: 0.9 },
+    textures: ['concrete', 'blockwall', 'bluemetal', 'asphalt'],
+    models: ['avocado', 'coin', 'drone'],
+  }).then(build).catch((e) => console.error('3D init failed', e));
+
+  function scaleTexture() {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, 256, 256);
+    const r = 22;
+    for (let row = -1; row < 14; row++) for (let col = -1; col < 8; col++) {
+      const x = col * r * 1.6 + (row % 2 ? r * 0.8 : 0), y = row * r * 0.9;
+      const gr = g.createRadialGradient(x, y - r * 0.25, 1, x, y, r);
+      gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.65, '#cfcfcf'); gr.addColorStop(1, '#4a4a4a');
+      g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, r * 0.86, r * 0.62, 0, 0, Math.PI * 2); g.fill();
     }
-    g.strokeStyle = 'rgba(74,222,128,.07)'; g.lineWidth = 1; g.beginPath();
-    for (let x = 0; x <= COLS; x++) { g.moveTo(x * CELL + 0.5, 0); g.lineTo(x * CELL + 0.5, h); }
-    for (let y = 0; y <= ROWS; y++) { g.moveTo(0, y * CELL + 0.5); g.lineTo(w, y * CELL + 0.5); }
-    g.stroke();
-    // circuit traces
-    const r = NKArcade.rng(42);
-    g.strokeStyle = 'rgba(34,211,238,.06)'; g.lineWidth = 2;
-    for (let i = 0; i < 26; i++) {
-      let x = (r() * COLS | 0) * CELL, y = (r() * ROWS | 0) * CELL;
-      g.beginPath(); g.moveTo(x, y);
-      for (let k = 0; k < 4; k++) { if (r() < 0.5) x += (r() < 0.5 ? -1 : 1) * CELL * (1 + (r() * 3 | 0)); else y += (r() < 0.5 ? -1 : 1) * CELL * (1 + (r() * 3 | 0)); g.lineTo(x, y); }
-      g.stroke();
-      g.fillStyle = 'rgba(34,211,238,.12)'; g.beginPath(); g.arc(x, y, 3, 0, 7); g.fill();
-    }
-    NKArcade.vignette(g, w, h, 0.65);
+    const t = new NK3D.THREE.CanvasTexture(c); t.wrapS = t.wrapT = NK3D.THREE.RepeatWrapping; t.repeat.set(2, 1);
+    return t;
+  }
+  function gridTexture() {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = '#4ade80'; g.globalAlpha = 0.55; g.lineWidth = 2; g.strokeRect(1, 1, 126, 126);
+    g.globalAlpha = 0.9; g.fillStyle = '#22d3ee'; for (const [x, y] of [[0, 0], [128, 0], [0, 128], [128, 128]]) { g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); }
+    const t = new NK3D.THREE.CanvasTexture(c); t.wrapS = t.wrapT = NK3D.THREE.RepeatWrapping; t.repeat.set(COLS, ROWS); t.colorSpace = NK3D.THREE.SRGBColorSpace;
+    return t;
+  }
+  function glowSpriteTex(col) {
+    const c = document.createElement('canvas'); c.width = c.height = 64;
+    const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, col); gr.addColorStop(0.35, col + '88'); gr.addColorStop(1, col + '00');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const t = new NK3D.THREE.CanvasTexture(c); t.colorSpace = NK3D.THREE.SRGBColorSpace; return t;
   }
 
-  function render(c) {
-    c.drawImage(A.layer('bg', background), 0, 0, A.W, A.H);
-    if (!snake) { drawAttract(c); return; }
-    const t = A.time;
-    // arena border
-    c.strokeStyle = A.mode === 'wrap' ? 'rgba(167,139,250,.55)' : 'rgba(74,222,128,.55)';
-    c.lineWidth = 2; if (A.mode === 'wrap') c.setLineDash([8, 6]);
-    c.strokeRect(1, 1, A.W - 2, A.H - 2); c.setLineDash([]);
+  function build(v) {
+    V = v; T = V.THREE;
+    const sc = V.scene, BW = V.BW, BH = V.BH;
+    // ground far beyond the arena
+    const ground = new T.Mesh(new T.PlaneGeometry(220, 220), V.mat('asphalt', { size: 5, color: 0x6b7280, roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.62; ground.receiveShadow = true; sc.add(ground);
+    // arena slab: polished concrete with a glowing tile grid
+    const slab = new T.Mesh(new T.BoxGeometry(BW + 1.6, 0.6, BH + 1.6), [
+      V.mat('bluemetal', { size: 2, color: 0x7b8794, roughness: 0.6, metalness: 0.5 }), V.mat('bluemetal', { size: 2, color: 0x7b8794, roughness: 0.6, metalness: 0.5 }),
+      V.mat('bluemetal', { size: 3, color: 0xc8d2de, roughness: 0.6, metalness: 0.15 }), V.mat('bluemetal', { size: 3 }),
+      V.mat('bluemetal', { size: 2, color: 0x7b8794, roughness: 0.6, metalness: 0.5 }), V.mat('bluemetal', { size: 2, color: 0x7b8794, roughness: 0.6, metalness: 0.5 }),
+    ]);
+    slab.position.y = -0.3; slab.receiveShadow = true; sc.add(slab);
+    const grid = new T.Mesh(new T.PlaneGeometry(BW, BH), new T.MeshBasicMaterial({ map: gridTexture(), transparent: true, opacity: 0.35, blending: T.AdditiveBlending, depthWrite: false }));
+    grid.material.opacity = 0.22; grid.rotation.x = -Math.PI / 2; grid.position.y = 0.006; sc.add(grid);
+    // rails with neon strips
+    const railMat = V.mat('rust', { size: 1.5, color: 0x9ca3af, metalness: 0.6, roughness: 0.5 });
+    const neon = new T.MeshStandardMaterial({ color: 0x0a0a0a, emissive: 0x4ade80, emissiveIntensity: 2.4 });
+    const rails = new T.Group();
+    for (const [w, d, x, z] of [[BW + 1.6, 0.8, 0, -BH / 2 - 0.4], [BW + 1.6, 0.8, 0, BH / 2 + 0.4], [0.8, BH, -BW / 2 - 0.4, 0], [0.8, BH, BW / 2 + 0.4, 0]]) {
+      const r = new T.Mesh(NK3D.roundedBox(w, 0.5, d, 0.08), railMat); r.position.set(x, 0.25, z); r.castShadow = r.receiveShadow = true; rails.add(r);
+      const n = new T.Mesh(new T.BoxGeometry(w > d ? w - 0.2 : 0.08, 0.06, w > d ? 0.08 : d), neon); n.position.set(x + (w > d ? 0 : (x < 0 ? 0.41 : -0.41)), 0.38, z + (w > d ? (z < 0 ? 0.41 : -0.41) : 0)); rails.add(n);
+    }
+    sc.add(rails);
+    // corner lanterns (towers of light)
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const post = new T.Mesh(new T.CylinderGeometry(0.22, 0.3, 3.2, 12), railMat); post.position.set(x * (BW / 2 + 0.4), 1.6, z * (BH / 2 + 0.4)); post.castShadow = true; sc.add(post);
+      const cap = new T.Mesh(new T.SphereGeometry(0.32, 16, 12), new T.MeshStandardMaterial({ color: 0x111111, emissive: 0x4ade80, emissiveIntensity: 3 })); cap.position.set(post.position.x, 3.3, post.position.z); sc.add(cap);
+    }
 
-    const ws = wallSprite();
-    for (const w of walls) {
-      c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(w.x * CELL + 3, w.y * CELL + 4, CELL, CELL);
-      c.drawImage(ws, w.x * CELL, w.y * CELL, CELL, CELL);
+    // walls: instanced concrete blocks with a glowing cap
+    const wallGeo = NK3D.roundedBox(0.96, 1.0, 0.96, 0.07);
+    const wallMat = V.mat('blockwall', { size: 1.2, color: 0xa3adbb, roughness: 0.9 });
+    const wallI = new T.InstancedMesh(wallGeo, wallMat, 500); wallI.castShadow = wallI.receiveShadow = true; wallI.count = 0; wallI.frustumCulled = false; sc.add(wallI);
+    const capI = new T.InstancedMesh(new T.BoxGeometry(0.98, 0.05, 0.98), new T.MeshStandardMaterial({ color: 0x050505, emissive: 0xf472b6, emissiveIntensity: 1.6 }), 500); capI.count = 0; capI.frustumCulled = false; sc.add(capI);
+
+    // snake body: instanced glossy scaled spheres
+    const sTex = scaleTexture();
+    sTex.repeat.set(3, 1);
+    const bodyMat = new T.MeshPhysicalMaterial({ color: 0xffffff, map: sTex, bumpMap: sTex, bumpScale: 0.035, roughness: 0.5, metalness: 0.0, clearcoat: 0.45, clearcoatRoughness: 0.35, envMapIntensity: 0.7, transparent: true });
+    // body = one smooth tapered tube rebuilt every frame (max 1400 rings × 14 sides)
+    const RINGS = 1400, SIDES = 14;
+    const tubeGeo = new T.BufferGeometry();
+    const tPos = new Float32Array(RINGS * (SIDES + 1) * 3), tNor = new Float32Array(RINGS * (SIDES + 1) * 3), tUv = new Float32Array(RINGS * (SIDES + 1) * 2), tCol = new Float32Array(RINGS * (SIDES + 1) * 3);
+    const idx = [];
+    for (let r = 0; r < RINGS - 1; r++) for (let k = 0; k < SIDES; k++) { const a = r * (SIDES + 1) + k, b = a + SIDES + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    tubeGeo.setIndex(idx);
+    tubeGeo.setAttribute('position', new T.BufferAttribute(tPos, 3).setUsage(T.DynamicDrawUsage));
+    tubeGeo.setAttribute('normal', new T.BufferAttribute(tNor, 3).setUsage(T.DynamicDrawUsage));
+    tubeGeo.setAttribute('uv', new T.BufferAttribute(tUv, 2).setUsage(T.DynamicDrawUsage));
+    tubeGeo.setAttribute('color', new T.BufferAttribute(tCol, 3).setUsage(T.DynamicDrawUsage));
+    bodyMat.vertexColors = true;
+    const bodyI = new T.Mesh(tubeGeo, bodyMat); bodyI.castShadow = true; bodyI.frustumCulled = false; sc.add(bodyI);
+    const tail = { RINGS, SIDES, tPos, tNor, tUv, tCol, geo: tubeGeo };
+    // head
+    const head = new T.Group();
+    const headMat = bodyMat.clone(); headMat.vertexColors = false; headMat.color = new T.Color(0x34d399);
+    const skull = new T.Mesh(new T.SphereGeometry(0.5, 28, 20), headMat); skull.scale.set(1.0, 0.72, 1.35); skull.castShadow = true; head.add(skull);
+    const eyeW = new T.MeshPhysicalMaterial({ color: 0xfde68a, roughness: 0.15, clearcoat: 1 });
+    const eyeB = new T.MeshStandardMaterial({ color: 0x050505, roughness: 0.05 });
+    for (const sgn of [1, -1]) {
+      const e = new T.Mesh(new T.SphereGeometry(0.15, 16, 12), eyeW); e.position.set(0.28 * sgn, 0.2, 0.38); head.add(e);
+      const pu = new T.Mesh(new T.SphereGeometry(0.08, 12, 10), eyeB); pu.position.set(0.3 * sgn, 0.24, 0.5); pu.scale.set(0.6, 1, 0.6); head.add(pu);
     }
-    // foods
-    for (const f of foods) {
-      if (f.t < 2 && Math.sin(t * 20) > 0) continue;
-      const cx = f.x * CELL + CELL / 2, cy = f.y * CELL + CELL / 2 + Math.sin(t * 4 + f.x) * 1.5;
-      const col = f.type === 'gold' ? '#fbbf24' : f.type === 'blue' ? '#38bdf8' : '#f472b6';
-      NKArcade.glow(c, cx, cy, 26 + Math.sin(t * 6 + f.y) * 3, col, 0.5);
-      c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(cx + 2, cy + 9, 7, 2.5, 0, 0, 7); c.fill();
-      const sz = CELL * 0.72;
-      c.drawImage(orbSprite(col, f.type), cx - sz / 2, cy - sz / 2, sz, sz);
-      if (f.type === 'gold') { c.strokeStyle = `rgba(251,191,36,${0.5 + Math.sin(t * 8) * 0.3})`; c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, 13 + (t * 20 % 6), 0, 7); c.stroke(); }
+    const tongue = new T.Mesh(new T.BoxGeometry(0.06, 0.02, 0.5), new T.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.4 })); tongue.position.set(0, -0.08, 0.75); head.add(tongue);
+    sc.add(head);
+    const magnetRing = new T.Mesh(new T.TorusGeometry(1.6, 0.04, 8, 48), new T.MeshBasicMaterial({ color: 0xf87171, transparent: true, opacity: 0.6, blending: T.AdditiveBlending })); magnetRing.rotation.x = -Math.PI / 2; sc.add(magnetRing);
+
+    // pickups
+    const glowTex = { orb: glowSpriteTex('#86efac'), gold: glowSpriteTex('#fbbf24'), blue: glowSpriteTex('#38bdf8') };
+    for (const k of POWER_TYPES) glowTex[k] = glowSpriteTex(POWER_COL[k]);
+    glowTex.hunter = glowSpriteTex('#ef4444');
+    const goldMat = new T.MeshPhysicalMaterial({ color: 0xffc94a, metalness: 1, roughness: 0.18, clearcoat: 0.6 });
+    const crystalMat = new T.MeshPhysicalMaterial({ color: 0x7dd3fc, metalness: 0, roughness: 0.05, transmission: 0.9, thickness: 0.6, ior: 1.6, emissive: 0x0ea5e9, emissiveIntensity: 0.35 });
+    const iconTex = {};
+    for (const k of POWER_TYPES) iconTex[k] = NK3D.textTexture(POWER_ICON[k], { size: 128, font: 70, color: '#fff', shadow: 'rgba(0,0,0,.6)' });
+    function halo(tex, size) { const s = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, blending: T.AdditiveBlending, depthWrite: false })); s.scale.set(size, size, 1); return s; }
+    function makeFood(type) {
+      const g = new T.Group();
+      if (type === 'orb') { const m = V.model('avocado', { size: 1.25, center: true }); m.root.rotation.z = 0.5; m.root.position.y = 0.6; g.add(m.root); g.spin = m.root; }
+      else if (type === 'gold') { const m = V.model('coin', { size: 0.9, center: true }); m.root.traverse((c) => { if (c.isMesh) c.material = goldMat; }); m.root.position.y = 0.6; g.add(m.root); g.spin = m.root; }
+      else { const m = new T.Mesh(new T.OctahedronGeometry(0.42, 0), crystalMat); m.position.y = 0.6; m.castShadow = true; g.add(m); g.spin = m; }
+      const h = halo(glowTex[type], type === 'orb' ? 1.3 : 2.0); h.position.y = 0.05; h.material.opacity = 0.7; g.add(h);
+      return g;
     }
-    for (const p of powers) {
-      if (p.t < 2 && Math.sin(t * 20) > 0) continue;
-      const cx = p.x * CELL + CELL / 2, cy = p.y * CELL + CELL / 2;
-      NKArcade.glow(c, cx, cy, 30, POWER_COL[p.type], 0.55);
-      c.save(); c.translate(cx, cy); c.rotate(t * 1.5);
-      c.fillStyle = 'rgba(10,14,20,.9)'; c.strokeStyle = POWER_COL[p.type]; c.lineWidth = 2;
-      c.beginPath(); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; c.lineTo(Math.cos(a) * 12, Math.sin(a) * 12); } c.closePath(); c.fill(); c.stroke();
-      c.restore();
-      c.font = '700 12px system-ui'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff';
-      c.fillText(POWER_ICON[p.type], cx, cy + 1);
+    function makePower(type) {
+      const g = new T.Group();
+      const mat = new T.MeshPhysicalMaterial({ color: POWER_HEX[type], roughness: 0.1, transmission: 0.6, thickness: 0.5, emissive: POWER_HEX[type], emissiveIntensity: 0.6 });
+      const m = new T.Mesh(new T.CylinderGeometry(0.42, 0.42, 0.3, 6), mat); m.rotation.x = Math.PI / 2; m.position.y = 0.75; m.castShadow = true; g.add(m); g.spin = m;
+      const ic = new T.Sprite(new T.SpriteMaterial({ map: iconTex[type], depthTest: false, transparent: true })); ic.scale.set(0.7, 0.7, 1); ic.position.y = 1.45; ic.renderOrder = 20; g.add(ic);
+      const h = halo(glowTex[type], 2.4); h.position.y = 0.7; g.add(h);
+      return g;
     }
-    for (const m of hunters) {
-      const cx = m.x * CELL + CELL / 2, cy = m.y * CELL + CELL / 2;
-      NKArcade.glow(c, cx, cy, 30, '#ef4444', 0.55);
-      c.save(); c.translate(cx, cy); c.rotate(t * 5);
-      const gr = c.createRadialGradient(-2, -2, 1, 0, 0, 12); gr.addColorStop(0, '#fecaca'); gr.addColorStop(0.4, '#ef4444'); gr.addColorStop(1, '#7f1d1d');
-      c.fillStyle = gr; c.beginPath();
-      for (let i = 0; i < 10; i++) { const r = i % 2 ? 5 : 12; const a = i * Math.PI / 5; c.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-      c.closePath(); c.fill(); c.restore();
-      c.fillStyle = '#fff'; c.fillRect(cx - 3, cy - 2, 2, 2); c.fillRect(cx + 1, cy - 2, 2, 2);
+    function makeHunter() {
+      const g = new T.Group();
+      const m = V.model('drone', { size: 1.25, center: true, cloneMat: true });
+      m.root.traverse((c) => { if (c.isMesh) { c.material.color.lerp(new T.Color(0xef4444), 0.45); c.material.emissive = new T.Color(0x7f1d1d); c.material.emissiveIntensity = 0.5; } });
+      m.root.position.y = 0.95; g.add(m.root); g.spin = m.root;
+      const beam = new T.Mesh(new T.ConeGeometry(0.55, 0.9, 20, 1, true), new T.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0.22, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide })); beam.position.y = 0.45; g.add(beam);
+      const h = halo(glowTex.hunter, 2.2); h.position.y = 0.1; g.add(h);
+      return g;
     }
-    // snake (interpolated)
+    const pool = new Map();
+    function sync(list, make, kind) {
+      const seen = new Set();
+      for (const it of list) {
+        let g = pool.get(it);
+        if (!g) { g = make(it.type); g.kind = kind; pool.set(it, g); sc.add(g); g.px = it.x; g.py = it.y; }
+        seen.add(it);
+        // glide between cells
+        g.px += (it.x - g.px) * Math.min(1, A.dtLast * 18); g.py += (it.y - g.py) * Math.min(1, A.dtLast * 18);
+        if (Math.abs(it.x - g.px) > 2 || Math.abs(it.y - g.py) > 2) { g.px = it.x; g.py = it.y; }
+        V.toWorld(g.px * CELL + CELL / 2, g.py * CELL + CELL / 2, 0, g.position);
+      }
+      for (const [it, g] of pool) if (g.kind === kind && !seen.has(it)) { sc.remove(g); pool.delete(it); }
+    }
+    S3 = { tail, wallI, capI, bodyI, head, tongue, magnetRing, sync, makeFood, makePower, makeHunter, bodyMat, headMat, pool, sc, grid, neon };
+  }
+
+  const tmpM = () => S3.tmpM || (S3.tmpM = new T.Matrix4());
+  const col3 = () => S3.col || (S3.col = new T.Color());
+  function render(c, dt) {
+    A.dtLast = dt || 1 / 60;
+    if (!V || !S3) { c.fillStyle = '#9fb3c8'; c.font = '700 16px system-ui'; c.textAlign = 'center'; c.fillText('Loading 3D arena…', A.W / 2, A.H / 2); return; }
+    const t = A.time, now = performance.now() / 1000;
+    const M = tmpM(), C = col3();
+    // walls
+    const W3 = walls || [];
+    S3.wallI.count = S3.capI.count = W3.length;
+    W3.forEach((w, i) => {
+      M.makeTranslation(w.x - COLS / 2 + 0.5, 0.5, w.y - ROWS / 2 + 0.5); S3.wallI.setMatrixAt(i, M);
+      M.makeTranslation(w.x - COLS / 2 + 0.5, 1.02, w.y - ROWS / 2 + 0.5); S3.capI.setMatrixAt(i, M);
+    });
+    S3.wallI.instanceMatrix.needsUpdate = S3.capI.instanceMatrix.needsUpdate = true;
+    S3.neon.emissive.set(A.mode === 'wrap' ? 0xa78bfa : 0x4ade80);
+
+    if (!snake) {
+      // attract mode: orbit the empty arena with a demo serpent
+      V.orbit(dt || 0.016, 0.05);
+      const n = 26, pts = [];
+      for (let i = 0; i < n; i++) pts.push({ x: A.W / 2 + Math.cos(now * 0.8 - i * 0.22) * 200, y: A.H / 2 + Math.sin(now * 0.8 - i * 0.22) * 120 });
+      drawSnake3D(pts, { x: -Math.sin(now * 0.8), y: Math.cos(now * 0.8) }, false, false, true);
+      S3.magnetRing.visible = false;
+      S3.sync([], S3.makeFood, 'food'); S3.sync([], S3.makePower, 'power'); S3.sync([], S3.makeHunter, 'hunter');
+      V.syncParticles(0.4); V.render(dt);
+      return;
+    }
+    if (V.cam.yaw !== 0) V.setYaw(0);
+
+    S3.sync(foods, S3.makeFood, 'food');
+    S3.sync(powers, S3.makePower, 'power');
+    S3.sync(hunters, () => S3.makeHunter(), 'hunter');
+    for (const [it, g] of S3.pool) {
+      g.visible = !(it.t != null && it.t < 2 && Math.sin(t * 20) > 0);
+      if (g.spin) { g.spin.rotation.y = now * (g.kind === 'hunter' ? 4 : 1.6) + it.x; g.spin.position.y = (g.kind === 'hunter' ? 0.95 : 0.6) + Math.sin(now * 3 + it.x) * 0.08; }
+    }
+
+    // snake (interpolated like the 2D version)
     const k = alive ? NKArcade.clamp(stepT / stepInterval(), 0, 1) : 1;
     const pts = snake.map((s, i) => {
       const f = from && from[i] ? from[i] : s;
       if (Math.abs(f.x - s.x) > 1 || Math.abs(f.y - s.y) > 1) return { x: s.x * CELL + CELL / 2, y: s.y * CELL + CELL / 2 };
       return { x: (f.x + (s.x - f.x) * k) * CELL + CELL / 2, y: (f.y + (s.y - f.y) * k) * CELL + CELL / 2 };
     });
-    const ghost = effects.ghost > 0;
-    c.globalAlpha = ghost ? 0.5 + Math.sin(t * 10) * 0.15 : 1;
-    // shadow + body tube
-    c.lineCap = 'round'; c.lineJoin = 'round';
-    c.strokeStyle = 'rgba(0,0,0,.4)'; c.lineWidth = CELL * 0.8;
-    c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p.x + 3, p.y + 5) : c.moveTo(p.x + 3, p.y + 5))); c.stroke();
-    c.strokeStyle = '#0f5132'; c.lineWidth = CELL * 0.62;
-    c.beginPath(); let prev = null;
-    pts.forEach((p) => { if (prev && Math.hypot(p.x - prev.x, p.y - prev.y) > CELL * 1.5) c.moveTo(p.x, p.y); else if (!prev) c.moveTo(p.x, p.y); else c.lineTo(p.x, p.y); prev = p; });
-    c.stroke();
-    for (let i = pts.length - 1; i >= 0; i--) {
-      const p = pts[i];
-      const sz = (i === 0 ? CELL * 1.02 : CELL * (0.86 - Math.min(0.3, i / snake.length * 0.3)));
-      const hi = effects.double > 0 ? ((i + (t * 10 | 0)) % HUES) : Math.min(HUES - 1, Math.floor(i / Math.max(1, snake.length) * HUES));
-      c.drawImage(segSprite(hi), p.x - sz / 2, p.y - sz / 2, sz, sz);
-    }
-    c.globalAlpha = 1;
-    if (alive) {
-      const h = pts[0];
-      NKArcade.glow(c, h.x, h.y, 34, '#4ade80', 0.35);
-      const px = -dir.y, py = dir.x;
-      for (const sgn of [1, -1]) {
-        const ex = h.x + dir.x * 4 + px * 5 * sgn, ey = h.y + dir.y * 4 + py * 5 * sgn;
-        c.fillStyle = '#fff'; c.beginPath(); c.arc(ex, ey, 3.6, 0, 7); c.fill();
-        c.fillStyle = '#04070a'; c.beginPath(); c.arc(ex + dir.x * 1.4, ey + dir.y * 1.4, 2, 0, 7); c.fill();
-      }
-      if (effects.magnet > 0) { c.strokeStyle = 'rgba(248,113,113,.35)'; c.beginPath(); c.arc(h.x, h.y, 40 + (t * 60 % 30), 0, 7); c.stroke(); }
-    }
-    P.draw(c); F.draw(c);
-    // UI meters
+    drawSnake3D(pts, dir, effects.ghost > 0, effects.double > 0, alive);
+    S3.magnetRing.visible = alive && effects.magnet > 0;
+    if (S3.magnetRing.visible) { V.toWorld(pts[0].x, pts[0].y, 0.1, S3.magnetRing.position); const s = 1 + (now * 1.5 % 1) * 0.6; S3.magnetRing.scale.set(s, s, s); S3.magnetRing.material.opacity = 0.7 * (1 - (now * 1.5 % 1)); }
+
+    V.syncParticles(0.5);
+    V.render(dt);
+
+    // 2D overlay: popups + meters
+    V.drawFloaters(c, 1.2);
     if (comboT > 0 && combo > 1) {
       const gr = c.createLinearGradient(0, 0, A.W, 0); gr.addColorStop(0, '#f472b6'); gr.addColorStop(1, '#fbbf24');
       c.fillStyle = gr; c.fillRect(0, A.H - 4, A.W * (comboT / 3), 4);
     }
-    c.fillStyle = 'rgba(0,0,0,.45)'; NKArcade.roundRect(c, 6, 6, 190, 20, 6); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.5)'; NKArcade.roundRect(c, 6, 6, 190, 20, 6); c.fill();
     c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(12, 12, 80, 8);
     c.fillStyle = dashCharge >= 1 ? '#fbbf24' : '#22d3ee'; c.fillRect(12, 12, 80 * dashCharge, 8);
     c.font = '700 10px system-ui'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = dashCharge >= 1 ? '#fbbf24' : 'rgba(255,255,255,.7)';
     c.fillText(dashCharge >= 1 ? 'DASH READY (Space)' : 'DASH', 98, 16);
-    if (levelFlash > 0) { c.fillStyle = `rgba(244,114,182,${levelFlash * 0.06})`; c.fillRect(0, 0, A.W, A.H); }
+    if (levelFlash > 0) { const b = A.overlayBox(); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = `rgba(244,114,182,${levelFlash * 0.06})`; c.fillRect(0, 0, c.canvas.width, c.canvas.height); c.restore(); }
   }
 
-  function drawAttract(c) {
-    const t = performance.now() / 1000;
-    for (let i = 19; i >= 0; i--) {
-      const x = A.W / 2 + Math.cos(t + i * 0.25) * (170 + i * 3), y = A.H / 2 + Math.sin(t * 1.3 + i * 0.25) * 110;
-      c.drawImage(segSprite(Math.min(HUES - 1, i)), x - 13, y - 13, 26, 26);
+  function drawSnake3D(pts, d, ghost, rainbow, living) {
+    const tl = S3.tail, SIDES = tl.SIDES, N = pts.length;
+    // densify the centre line: Catmull-Rom between cell centres, 6 samples per cell, split at wrap jumps
+    const line = [];
+    const P = (i) => pts[Math.max(0, Math.min(N - 1, i))];
+    for (let i = 0; i < N; i++) {
+      const p = pts[i], q = pts[i + 1];
+      if (!q || Math.hypot(q.x - p.x, q.y - p.y) > CELL * 1.5) { line.push({ x: p.x, y: p.y, i, cut: !q ? false : true }); continue; }
+      const p0 = P(i - 1), p3 = P(i + 2);
+      for (let k = 0; k < 6; k++) {
+        const u = k / 6, u2 = u * u, u3 = u2 * u;
+        const x = 0.5 * ((2 * p.x) + (-p0.x + q.x) * u + (2 * p0.x - 5 * p.x + 4 * q.x - p3.x) * u2 + (-p0.x + 3 * p.x - 3 * q.x + p3.x) * u3);
+        const y = 0.5 * ((2 * p.y) + (-p0.y + q.y) * u + (2 * p0.y - 5 * p.y + 4 * q.y - p3.y) * u2 + (-p0.y + 3 * p.y - 3 * q.y + p3.y) * u3);
+        line.push({ x, y, i: i + u });
+      }
     }
+    const L = Math.min(line.length, tl.RINGS);
+    const C = col3();
+    let v = 0, dist = 0;
+    for (let r = 0; r < L; r++) {
+      const a = line[r], b = line[Math.min(L - 1, r + 1)], z = line[Math.max(0, r - 1)];
+      let tx = b.x - z.x, ty = b.y - z.y; const tlen = Math.hypot(tx, ty) || 1; tx /= tlen; ty /= tlen;
+      if (r > 0) dist += Math.hypot(a.x - z.x, a.y - z.y) / CELL;
+      const f = a.i / Math.max(1, N - 1);                          // 0 head → 1 tail
+      let rad = 0.42 * (1 - f * 0.4);
+      if (r === L - 1 || a.cut) rad *= 0.25;                       // pointed tail / wrap seam
+      if (r < 3) rad *= 0.85 + r * 0.05;
+      const cx = a.x / CELL - COLS / 2, cz = a.y / CELL - ROWS / 2, cy = rad * 0.92;
+      const hue = rainbow ? ((a.i * 0.05 + performance.now() / 600) % 1) : (0.4 - f * 0.1);
+      C.setHSL(hue, 0.75, living ? 0.36 - f * 0.14 : 0.14);
+      // belly lighter: blend per side below
+      for (let k = 0; k <= SIDES; k++) {
+        const ang = (k / SIDES) * Math.PI * 2;
+        const nx = Math.cos(ang) * -ty, nz = Math.cos(ang) * tx, ny = Math.sin(ang);
+        tl.tPos[v * 3] = cx + nx * rad; tl.tPos[v * 3 + 1] = cy + ny * rad * 0.85; tl.tPos[v * 3 + 2] = cz + nz * rad;
+        tl.tNor[v * 3] = nx; tl.tNor[v * 3 + 1] = ny; tl.tNor[v * 3 + 2] = nz;
+        tl.tUv[v * 2] = dist * 1.2; tl.tUv[v * 2 + 1] = k / SIDES;
+        const belly = ny < -0.3 ? 0.55 : 0;
+        tl.tCol[v * 3] = C.r + (1 - C.r) * belly * 0.6; tl.tCol[v * 3 + 1] = C.g + (0.95 - C.g) * belly * 0.6; tl.tCol[v * 3 + 2] = C.b + (0.7 - C.b) * belly * 0.6;
+        v++;
+      }
+    }
+    tl.geo.setDrawRange(0, Math.max(0, L - 1) * SIDES * 6);
+    for (const k of ['position', 'normal', 'uv', 'color']) tl.geo.attributes[k].needsUpdate = true;
+    tl.geo.computeBoundingSphere();
+    S3.bodyMat.opacity = ghost ? 0.45 + Math.sin(performance.now() / 100) * 0.12 : 1;
+    S3.headMat.opacity = S3.bodyMat.opacity; S3.headMat.transparent = true;
+    const h = pts[0];
+    S3.head.visible = !!h;
+    if (!h) return;
+    V.toWorld(h.x, h.y, 0.34, S3.head.position);
+    const want = Math.atan2(d.x, d.y);
+    const cur = S3.head.rotation.y, diff = Math.atan2(Math.sin(want - cur), Math.cos(want - cur));
+    S3.head.rotation.y = cur + diff * Math.min(1, (A.dtLast || 0.016) * 18);
+    S3.tongue.visible = living && Math.sin(performance.now() / 140) > 0.3;
+    S3.headMat.color.setHSL(rainbow ? (performance.now() / 600) % 1 : 0.4, 0.75, living ? 0.36 : 0.14);
   }
+
 
   A.run(update, render);
 })();

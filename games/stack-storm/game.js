@@ -1,9 +1,11 @@
-/* Stack Storm — modern falling-block puzzler: hold, ghost, 7-bag, T-spins, combos, B2B, 3 modes. */
+/* Stack Storm — modern falling-block puzzler: hold, ghost, 7-bag, T-spins, combos, B2B, 3 modes. Real-time 3D (NK3D). */
+import NK3D from '../nk3d.js';
 (function () {
   'use strict';
   const BW = 10, BH = 20, CS = 30;
   const BX = 150, BY = 30;
   const A = NKArcade.create({
+    three: true,
     id: 'stack-storm',
     collection: 'stack_storm_leaderboard',
     title: 'Stack Storm',
@@ -275,114 +277,159 @@
     A.hud(`<span class="nk-h"><span>Score</span><b>${Math.round(score).toLocaleString()}</b></span><span class="nk-h"><span>Lines</span><b>${lines}</b></span><span class="nk-h"><span>Lv</span><b>${level}</b></span>${A.mode === 'blitz' ? `<span class="nk-h"><span>Time</span><b>${timeLeft.toFixed(1)}</b></span>` : ''}`);
   }
 
-  function blockSprite(type) {
-    return NKArcade.sprite('blk' + type, 32, 32, (g) => {
-      const col = COLORS[type];
-      const gr = g.createLinearGradient(0, 0, 32, 32);
-      gr.addColorStop(0, NKArcade.shade(col, 0.35)); gr.addColorStop(0.5, col); gr.addColorStop(1, NKArcade.shade(col, -0.35));
-      g.fillStyle = gr; NKArcade.roundRect(g, 1, 1, 30, 30, 4); g.fill();
-      // bevel
-      g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.moveTo(2, 2); g.lineTo(30, 2); g.lineTo(26, 6); g.lineTo(6, 6); g.lineTo(6, 26); g.lineTo(2, 30); g.closePath(); g.fill();
-      g.fillStyle = 'rgba(0,0,0,.3)'; g.beginPath(); g.moveTo(30, 30); g.lineTo(2, 30); g.lineTo(6, 26); g.lineTo(26, 26); g.lineTo(26, 6); g.lineTo(30, 2); g.closePath(); g.fill();
-      // gloss
-      const gl = g.createLinearGradient(0, 6, 0, 18); gl.addColorStop(0, 'rgba(255,255,255,.35)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
-      g.fillStyle = gl; g.fillRect(6, 6, 20, 10);
-      g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 1; NKArcade.roundRect(g, 0.5, 0.5, 31, 31, 4); g.stroke();
-    });
-  }
-  function drawCell(c, x, y, type, alpha, size) {
-    size = size || CS;
-    c.globalAlpha = alpha == null ? 1 : alpha;
-    c.drawImage(blockSprite(type), x, y, size, size);
-    c.globalAlpha = 1;
-  }
-  function drawMini(c, type, cx, cy, s) {
-    const cells = SHAPES[type];
-    const xs = cells.map((p) => p[0]), ys = cells.map((p) => p[1]);
-    const w = (Math.max(...xs) - Math.min(...xs) + 1) * s, h = (Math.max(...ys) - Math.min(...ys) + 1) * s;
-    cells.forEach(([x, y]) => drawCell(c, cx - w / 2 + (x - Math.min(...xs)) * s, cy - h / 2 + (y - Math.min(...ys)) * s, type, 1, s));
-  }
-  function background(g, w, h) {
-    const gr = g.createLinearGradient(0, 0, 0, h);
-    gr.addColorStop(0, '#071229'); gr.addColorStop(0.55, '#0b1a3a'); gr.addColorStop(1, '#03060f');
-    g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    const r = NKArcade.rng(9);
-    for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${0.15 + r() * 0.6})`; const s = r() * 1.6 + 0.3; g.fillRect(r() * w, r() * h * 0.7, s, s); }
-    // aurora ribbons
-    for (let k = 0; k < 3; k++) {
-      const col = ['rgba(56,189,248,', 'rgba(74,222,128,', 'rgba(192,132,252,'][k];
-      for (let i = 0; i < 60; i++) {
-        const x = i / 59 * w, y = 120 + k * 60 + Math.sin(i * 0.25 + k * 2) * 40;
-        const lg = g.createLinearGradient(x, y - 80, x, y + 20);
-        lg.addColorStop(0, col + '0)'); lg.addColorStop(0.8, col + '.07)'); lg.addColorStop(1, col + '0)');
-        g.fillStyle = lg; g.fillRect(x, y - 80, w / 59 + 1, 100);
-      }
+  // ─── Render (3D) ───
+  // Logical (x, y) → world: the well stands upright, 1 cell = 1 m, origin at the bottom-centre of the well.
+  const MX = (x) => (x - (BX + BW * CS / 2)) / CS, MY = (y) => (BY + BH * CS - y) / CS;
+  let V = null, T = null, S3 = null;
+  NK3D.setup(A, {
+    unit: CS, hdr: 'empty_warehouse_01', bg: 'hdr', bgBlur: 0.45, bgIntensity: 0.45, exposure: 1.05, envIntensity: 1,
+    sun: 2.2, sunDir: [0.35, 0.8, 1], hemi: 0.35,
+    mapXY: (x, y, h, out) => out.set(MX(x), MY(y), h),
+    unmapXY: (v) => ({ x: v.x * CS + BX + BW * CS / 2, y: BY + BH * CS - v.y * CS }),
+    camera: { fov: 30, fit: (V3, cam) => V3.alignFront(cam) },
+    bloom: { strength: 0.35, radius: 0.4, threshold: 0.92 },
+    textures: ['concrete', 'blockwall', 'bluemetal', 'rust'],
+  }).then(build).catch((e) => console.error('3D init failed', e));
+
+  const HEX = {};
+  function build(v) {
+    V = v; T = V.THREE;
+    const sc = V.scene;
+    for (const k in COLORS) HEX[k] = new T.Color(COLORS[k]);
+    // floor + back wall
+    const floor = new T.Mesh(new T.PlaneGeometry(80, 40), V.mat('concrete', { size: 3, color: 0xb8c0cc, roughness: 0.6 }));
+    floor.rotation.x = -Math.PI / 2; floor.position.set(0, -0.6, 6); floor.receiveShadow = true; sc.add(floor);
+    const back = new T.Mesh(new T.PlaneGeometry(BW + 0.4, BH + 0.4), V.mat('bluemetal', { size: 2.5, color: 0x56657a, roughness: 0.7, metalness: 0.3 }));
+    back.position.set(0, BH / 2, -0.55); back.receiveShadow = true; sc.add(back);
+    // faint cell grid on the back wall
+    const gc = document.createElement('canvas'); gc.width = gc.height = 64; const gg = gc.getContext('2d'); gg.strokeStyle = 'rgba(125,211,252,.35)'; gg.lineWidth = 2; gg.strokeRect(1, 1, 62, 62);
+    const gt = new T.CanvasTexture(gc); gt.wrapS = gt.wrapT = T.RepeatWrapping; gt.repeat.set(BW, BH);
+    const gridM = new T.Mesh(new T.PlaneGeometry(BW, BH), new T.MeshBasicMaterial({ map: gt, transparent: true, opacity: 0.45, depthWrite: false }));
+    gridM.position.set(0, BH / 2, -0.53); sc.add(gridM);
+    // frame: brushed steel pillars with neon strips, concrete plinth
+    const steel = V.mat('rust', { size: 1.2, color: 0xb6bec9, metalness: 0.75, roughness: 0.45 });
+    const neonMat = new T.MeshStandardMaterial({ color: 0x050505, emissive: 0x38bdf8, emissiveIntensity: 2.2 });
+    for (const sx of [-1, 1]) {
+      const pil = new T.Mesh(NK3D.roundedBox(0.5, BH + 1.2, 1.3, 0.08), steel); pil.position.set(sx * (BW / 2 + 0.25), BH / 2 - 0.1, 0); pil.castShadow = pil.receiveShadow = true; sc.add(pil);
+      const st = new T.Mesh(new T.BoxGeometry(0.06, BH, 0.06), neonMat); st.position.set(sx * (BW / 2 + 0.03), BH / 2, 0.62); sc.add(st);
     }
-    // mountains
-    g.fillStyle = '#050b18'; g.beginPath(); g.moveTo(0, h);
-    for (let x = 0; x <= w; x += 20) g.lineTo(x, h - 120 - Math.abs(Math.sin(x * 0.013) * 90) - r() * 20);
-    g.lineTo(w, h); g.fill();
-    // panels
-    const panel = (x, y, pw, ph) => {
-      g.fillStyle = 'rgba(8,14,28,.82)'; NKArcade.roundRect(g, x, y, pw, ph, 12); g.fill();
-      g.strokeStyle = 'rgba(56,189,248,.35)'; g.lineWidth = 1.5; g.stroke();
-    };
-    panel(12, 30, 126, 120); panel(BX + BW * CS + 12, 30, 126, 410); panel(12, 160, 126, 340);
-    // board glass
-    g.fillStyle = 'rgba(2,6,14,.88)'; g.fillRect(BX, BY, BW * CS, BH * CS);
-    g.strokeStyle = 'rgba(56,189,248,.07)'; g.lineWidth = 1; g.beginPath();
-    for (let x = 1; x < BW; x++) { g.moveTo(BX + x * CS + 0.5, BY); g.lineTo(BX + x * CS + 0.5, BY + BH * CS); }
-    for (let y = 1; y < BH; y++) { g.moveTo(BX, BY + y * CS + 0.5); g.lineTo(BX + BW * CS, BY + y * CS + 0.5); }
-    g.stroke();
-    const edge = g.createLinearGradient(BX, 0, BX + BW * CS, 0);
-    edge.addColorStop(0, '#38bdf8'); edge.addColorStop(0.5, '#a78bfa'); edge.addColorStop(1, '#38bdf8');
-    g.strokeStyle = edge; g.lineWidth = 3; g.strokeRect(BX - 2, BY - 2, BW * CS + 4, BH * CS + 4);
-    g.font = '800 12px system-ui'; g.fillStyle = 'rgba(186,230,253,.75)'; g.textAlign = 'center';
-    g.fillText('HOLD', 75, 50); g.fillText('NEXT', BX + BW * CS + 75, 50);
+    const top = new T.Mesh(NK3D.roundedBox(BW + 1.2, 0.5, 1.3, 0.08), steel); top.position.set(0, BH + 0.25, 0); top.castShadow = true; sc.add(top);
+    const plinth = new T.Mesh(NK3D.roundedBox(BW + 3, 0.6, 3, 0.1), V.mat('blockwall', { size: 1.5, color: 0xc7ccd3 })); plinth.position.set(0, -0.3, 0.3); plinth.receiveShadow = plinth.castShadow = true; sc.add(plinth);
+    const base = new T.Mesh(new T.BoxGeometry(BW, 0.04, 0.06), neonMat); base.position.set(0, 0.02, 0.62); sc.add(base);
+    // side bays for HOLD / NEXT
+    const bayMat = V.mat('bluemetal', { size: 2, color: 0x6b7a90, roughness: 0.65, metalness: 0.25 });
+    const bays = {};
+    for (const [k, x0, y0, w, h] of [['hold', 12, 30, 126, 120], ['next', BX + BW * CS + 12, 30, 126, 410], ['stats', 12, 160, 126, 340]]) {
+      const m = new T.Mesh(NK3D.roundedBox(w / CS, h / CS, 0.4, 0.1), bayMat);
+      m.position.set(MX(x0 + w / 2), MY(y0 + h / 2), -0.5); m.receiveShadow = true; sc.add(m);
+      const edge = new T.Mesh(new T.BoxGeometry(w / CS - 0.3, 0.05, 0.05), neonMat); edge.position.set(MX(x0 + w / 2), MY(y0) - 0.15, -0.28); sc.add(edge);
+      bays[k] = m;
+    }
+    // blocks: rounded glossy cubes, one instanced mesh with per-instance colour
+    const geo = NK3D.roundedBox(0.94, 0.94, 0.94, 0.12, 3);
+    const mat = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.0, clearcoat: 0.7, clearcoatRoughness: 0.18, envMapIntensity: 0.55 });
+    const blocks = new T.InstancedMesh(geo, mat, BW * BH + 8); blocks.castShadow = blocks.receiveShadow = true; blocks.count = 0;
+    blocks.instanceColor = new T.InstancedBufferAttribute(new Float32Array((BW * BH + 8) * 3), 3); blocks.frustumCulled = false; sc.add(blocks);
+    const ghostMat = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.1, transparent: true, opacity: 0.22, depthWrite: false, emissive: 0xffffff, emissiveIntensity: 0.15 });
+    const ghost = new T.InstancedMesh(geo, ghostMat, 4); ghost.count = 0; ghost.frustumCulled = false; sc.add(ghost);
+    const minis = new T.InstancedMesh(geo, mat, 6 * 4); minis.castShadow = true; minis.count = 0;
+    minis.instanceColor = new T.InstancedBufferAttribute(new Float32Array(24 * 3), 3); minis.frustumCulled = false; sc.add(minis);
+    const flash = new T.Mesh(new T.PlaneGeometry(BW, 1), new T.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }));
+    flash.position.z = 0.6; sc.add(flash);
+    const flashes = [flash];
+    const pieceLight = new T.PointLight(0xffffff, 0, 6, 2); sc.add(pieceLight);
+    S3 = { blocks, ghost, minis, flashes, mat, ghostMat, pieceLight };
   }
 
-  function render(c) {
-    c.drawImage(A.layer('bg', background), 0, 0, A.W, A.H);
+  const M4 = () => S3.m || (S3.m = new T.Matrix4());
+  function putBlock(mesh, i, x, y, col, s = 1) {
+    const M = M4();
+    M.makeScale(s, s, s); M.setPosition(x, y, 0);
+    mesh.setMatrixAt(i, M); if (col && mesh.instanceColor) mesh.setColorAt(i, col);
+  }
+
+  function miniPiece(type, cxPx, cyPx, sPx, start, now) {
+    const cells = SHAPES[type];
+    const xs = cells.map((p) => p[0]), ys = cells.map((p) => p[1]);
+    const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const s = sPx / CS, rot = Math.sin(now * 0.8 + start) * 0.5;
+    const R = S3.mR || (S3.mR = new T.Matrix4()), Sc = S3.mS || (S3.mS = new T.Matrix4());
+    const c = Math.cos(rot), sn = Math.sin(rot);
+    cells.forEach(([x, y], j) => {
+      const lx = (x - mx) * s, ly = -(y - my) * s;
+      R.makeRotationY(rot).multiply(Sc.makeScale(s, s, s));
+      R.setPosition(MX(cxPx) + lx * c, MY(cyPx) + ly, -lx * sn + 0.2);
+      S3.minis.setMatrixAt(start + j, R); S3.minis.setColorAt(start + j, HEX[type]);
+    });
+  }
+
+
+  function render(c, dt) {
+    if (!V || !S3) { c.fillStyle = '#9fb3c8'; c.font = '700 16px system-ui'; c.textAlign = 'center'; c.fillText('Loading 3D…', A.W / 2, A.H / 2); return; }
+    const now = performance.now() / 1000;
+    const B = S3.blocks;
+    let n = 0;
     if (!board) {
-      ['T', 'I', 'L', 'S', 'O', 'Z', 'J'].forEach((t, i) => drawMini(c, t, BX + 150, BY + 60 + i * 80 + Math.sin(performance.now() / 500 + i) * 10, 26));
+      // attract: a slow cascade of pieces
+      ['T', 'I', 'L', 'S', 'O', 'Z', 'J'].forEach((t, i) => {
+        const yy = ((now * 2 + i * 3) % 24) - 2;
+        SHAPES[t].forEach(([x, y]) => { putBlock(B, n, x - 4 + (i % 3) * 3 - 1.5 + 0.5, BH - yy - y, HEX[t]); n++; });
+      });
+      B.count = n; B.instanceMatrix.needsUpdate = true; B.instanceColor.needsUpdate = true;
+      S3.ghost.count = 0; S3.minis.count = 0;
+      V.syncParticles(0.6); V.render(dt);
       return;
     }
-    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) if (board[y][x]) drawCell(c, BX + x * CS, BY + y * CS, board[y][x]);
-    for (const a of clearAnim) {
-      c.fillStyle = `rgba(255,255,255,${a.t * 3})`; c.fillRect(BX, BY + a.y * CS, BW * CS, CS);
-      NKArcade.glow(c, BX + BW * CS / 2, BY + a.y * CS + CS / 2, 180, '#7dd3fc', a.t * 2);
-    }
+    for (let y = 0; y < BH; y++) for (let x = 0; x < BW; x++) if (board[y][x]) { putBlock(B, n++, x - BW / 2 + 0.5, BH - y - 0.5, HEX[board[y][x]]); }
+    let gn = 0;
     if (alive && cur) {
       const g = { ...cur };
       while (fits({ ...g, y: g.y + 1 })) g.y++;
-      c.fillStyle = COLORS[cur.type];
-      for (const [x, y] of cellsOf(g)) if (y >= 0) {
-        c.globalAlpha = 0.16; c.fillRect(BX + x * CS + 2, BY + y * CS + 2, CS - 4, CS - 4);
-        c.globalAlpha = 0.6; c.strokeStyle = COLORS[cur.type]; c.lineWidth = 2; c.strokeRect(BX + x * CS + 3, BY + y * CS + 3, CS - 6, CS - 6);
-      }
-      c.globalAlpha = 1; c.lineWidth = 1;
-      const cells = cellsOf(cur);
-      for (const [x, y] of cells) if (y >= 0) NKArcade.glow(c, BX + x * CS + CS / 2, BY + y * CS + CS / 2, 30, COLORS[cur.type], 0.18);
-      for (const [x, y] of cells) if (y >= 0) drawCell(c, BX + x * CS, BY + y * CS, cur.type, lockT > 0 ? 0.8 + Math.sin(A.time * 30) * 0.2 : 1);
+      for (const [x, y] of cellsOf(g)) if (y >= 0) putBlock(S3.ghost, gn++, x - BW / 2 + 0.5, BH - y - 0.5, null, 0.9);
+      S3.ghostMat.color.copy(HEX[cur.type]); S3.ghostMat.emissive.copy(HEX[cur.type]);
+      // smooth fall: interpolate within the gravity step
+      const k = NKArcade.clamp(dropT / gravity(), 0, 1) * (fits({ ...cur, y: cur.y + 1 }) ? 1 : 0);
+      const pulse = lockT > 0 ? 0.97 + Math.sin(A.time * 30) * 0.03 : 1;
+      let sx = 0, sy = 0;
+      for (const [x, y] of cellsOf(cur)) if (y >= -1) { putBlock(B, n++, x - BW / 2 + 0.5, BH - y - 0.5 - k * 0.5, HEX[cur.type], pulse); sx += x; sy += y; }
+      S3.pieceLight.color.copy(HEX[cur.type]); S3.pieceLight.intensity = 6;
+      S3.pieceLight.position.set(sx / 4 - BW / 2 + 0.5, BH - sy / 4 - 0.5, 1.6);
+    } else S3.pieceLight.intensity = 0;
+    B.count = n; B.instanceMatrix.needsUpdate = true; B.instanceColor.needsUpdate = true;
+    S3.ghost.count = gn; S3.ghost.instanceMatrix.needsUpdate = true;
+    // hold + next previews
+    let mi = 0;
+    if (hold) { miniPiece(hold, 75, 100, 22, mi, now); mi += 4; }
+    while (bag.length < 7) refillBag();
+    for (let i = 0; i < 5; i++) { miniPiece(bag[i], BX + BW * CS + 75, 100 + i * 72, i === 0 ? 24 : 18, mi, now + i); mi += 4; }
+    S3.minis.count = mi; S3.minis.instanceMatrix.needsUpdate = true; S3.minis.instanceColor.needsUpdate = true;
+    // line-clear flashes
+    const fl = S3.flashes;
+    for (let i = 0; i < clearAnim.length; i++) {
+      if (!fl[i]) { const f = fl[0].clone(); f.material = fl[0].material.clone(); V.scene.add(f); fl.push(f); }
+      fl[i].position.y = BH - clearAnim[i].y - 0.5; fl[i].material.opacity = clearAnim[i].t * 3.5; fl[i].visible = true;
     }
-    if (hold) { c.globalAlpha = holdUsed ? 0.35 : 1; drawMini(c, hold, 75, 100, 22); c.globalAlpha = 1; }
-    for (let i = 0; i < 5; i++) {
-      while (bag.length < 7) refillBag();
-      drawMini(c, bag[i], BX + BW * CS + 75, 100 + i * 72, i === 0 ? 24 : 18);
-    }
+    for (let i = clearAnim.length; i < fl.length; i++) fl[i].visible = false;
+
+    V.syncParticles(0.6);
+    V.render(dt);
+
+    // overlay text
+    c.textAlign = 'center'; c.font = '800 12px system-ui'; c.fillStyle = 'rgba(186,230,253,.85)';
+    c.fillText('HOLD', 75, 50); c.fillText('NEXT', BX + BW * CS + 75, 50);
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
     const st = [['SCORE', Math.round(score).toLocaleString()], ['LINES', lines], ['LEVEL', level], ['COMBO', Math.max(0, combo)], ['B2B', b2b ? 'ON' : '—']];
     st.forEach(([k, v], i) => {
-      c.fillStyle = 'rgba(186,230,253,.6)'; c.font = '700 11px system-ui'; c.fillText(k, 24, 186 + i * 52);
+      c.fillStyle = 'rgba(186,230,253,.7)'; c.font = '700 11px system-ui'; c.fillText(k, 24, 186 + i * 52);
       c.fillStyle = '#fde68a'; c.font = '900 21px system-ui'; c.fillText(String(v), 24, 209 + i * 52);
     });
     if (A.mode === 'blitz') { c.fillStyle = timeLeft < 10 ? '#f87171' : '#38bdf8'; c.font = '900 30px system-ui'; c.fillText(timeLeft.toFixed(1), 24, 480); }
     if (A.mode === 'storm') {
-      c.fillStyle = 'rgba(186,230,253,.6)'; c.font = '700 11px system-ui'; c.fillText('STORM', 24, 456);
+      c.fillStyle = 'rgba(186,230,253,.7)'; c.font = '700 11px system-ui'; c.fillText('STORM', 24, 456);
       const iv = Math.max(3, 9 - level * 0.5);
       c.fillStyle = '#1e293b'; c.fillRect(24, 464, 100, 8); c.fillStyle = '#f87171'; c.fillRect(24, 464, 100 * (garbageT / iv), 8);
     }
-    P.draw(c); F.draw(c);
+    V.drawFloaters(c, 1.2);
   }
 
   A.run(update, render);

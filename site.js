@@ -3,7 +3,7 @@ const GAMES_DB = {
     id: 'void-survivors',
     name: 'Void Survivors',
     url: 'game.html',
-    img: 'void_survivors_cover.png',
+    img: 'covers/void-survivors.jpg',
     tags: ['Survival', 'Roguelike', 'Action'], cat: 'action',
     desc: 'Survive waves of enemies, grab weapons, evolve them, fight bosses every 10 levels. Global leaderboard included.',
     pitch: 'Survive waves, evolve weapons, fight bosses every 10 levels.',
@@ -16,7 +16,7 @@ const GAMES_DB = {
     id: 'ascension-protocol',
     name: 'Ascension Protocol',
     url: 'ascension.html',
-    img: 'ascension_cover.svg',
+    img: 'covers/ascension-protocol.jpg',
     tags: ['Incremental', 'Strategy', 'Idle'], cat: 'idle',
     desc: 'Long-form AI awakening clicker: six phases, five currencies, network map, space colonies, quantum bursts — built for days of progression.',
     pitch: 'Idle clicker with six phases, five currencies, and a real endgame.',
@@ -29,7 +29,7 @@ const GAMES_DB = {
     id: 'up-or-lose',
     name: 'Up or Lose',
     url: 'up-or-lose.html',
-    img: 'up_or_lose_cover.svg',
+    img: 'covers/up-or-lose.jpg',
     tags: ['Arcade', 'Platformer', 'Endless'], cat: 'arcade',
     desc: 'Auto-jump vertical climb: moving platforms, boosts, teleports, breakables — don’t fall. Global podium and local best.',
     pitch: 'Auto-jump climb — don’t fall. One more try every time.',
@@ -42,7 +42,7 @@ const GAMES_DB = {
     id: 'survival-danmaku',
     name: 'Survival Danmaku',
     url: 'bullet-hell/index.html',
-    img: 'bullet_hell_cover.svg',
+    img: 'covers/survival-danmaku.jpg',
     tags: ['Bullet hell', 'Arcade', 'Survival'], cat: 'action',
     desc: 'Pure dodge: no shooting. Patterns ramp forever — radial bursts, spirals, aimed shots, waves, and rings. Graze for bonus, Shift to focus.',
     pitch: 'Infinite bullet hell — survive on movement alone.',
@@ -52,63 +52,63 @@ const GAMES_DB = {
     live: true,
   },
   'nikolympia-strike': {
-    id: 'nikolympia-strike', name: 'Nikolympia Strike', url: 'games/strike/', img: 'games/strike/cover.svg',
-    tags: ['Shooter', '3D', 'Multiplayer'], cat: 'action',
+    id: 'nikolympia-strike', name: 'Nikolympia Strike', url: 'games/strike/', img: 'covers/nikolympia-strike.jpg',
+    tags: ['Shooter', '3D', 'Multiplayer'], cat: 'action', multi: true,
     desc: '3D first-person shooter in your browser: Arsenal gun-game (12 weapons, golden-knife finish) and Deathmatch on a textured desert town map. Create a room and play with friends using a code, or practice vs bots.',
     pitch: '3D multiplayer shooter — play with friends via room code.',
     sessionHint: '~10 min matches · online with friends', vibe: 'intense', live: true, isNew: true,
   },
   'neon-serpent': {
-    id: 'neon-serpent', name: 'Neon Serpent', url: 'games/neon-serpent/', img: 'games/neon-serpent/cover.svg',
+    id: 'neon-serpent', name: 'Neon Serpent', url: 'games/neon-serpent/', img: 'covers/neon-serpent.jpg',
     tags: ['Arcade', 'Classic', 'Action'], cat: 'arcade',
     desc: 'Snake, evolved: combo chains up to ×6, gold orbs, ghost / magnet / slow-mo power-ups, a dash that hops over hunters, and Classic, Portal and Maze modes.',
     pitch: 'Snake with combos, power-ups, hunters and a dash.',
     sessionHint: '~2–8 min runs · 3 modes', vibe: 'quick', live: true, isNew: true,
   },
   'stack-storm': {
-    id: 'stack-storm', name: 'Stack Storm', url: 'games/stack-storm/', img: 'games/stack-storm/cover.svg',
+    id: 'stack-storm', name: 'Stack Storm', url: 'games/stack-storm/', img: 'covers/stack-storm.jpg',
     tags: ['Puzzle', 'Arcade', 'Classic'], cat: 'puzzle',
     desc: 'Modern falling-block puzzler with hold, ghost piece, 7-bag, T-spins, combos and back-to-back bonuses. Marathon, 2-minute Blitz and rising-garbage Storm modes.',
     pitch: 'Falling blocks done right — T-spins, Blitz, Storm.',
     sessionHint: '2 min Blitz → endless Marathon', vibe: 'intense', live: true, isNew: true,
   },
   'shatter-break': {
-    id: 'shatter-break', name: 'Shatter Break', url: 'games/shatter-break/', img: 'games/shatter-break/cover.svg',
+    id: 'shatter-break', name: 'Shatter Break', url: 'games/shatter-break/', img: 'covers/shatter-break.jpg',
     tags: ['Arcade', 'Action', 'Classic'], cat: 'arcade',
     desc: 'Brick breaker with lasers, fireballs, multiball, catch paddle, TNT and gold bricks, chain multipliers — and a boss fight every 5 stages.',
     pitch: 'Breakout with lasers, multiball and boss fights.',
     sessionHint: '~5–15 min · stage by stage', vibe: 'intense', live: true, isNew: true,
   },
   'astro-rampage': {
-    id: 'astro-rampage', name: 'Astro Rampage', url: 'games/astro-rampage/', img: 'games/astro-rampage/cover.svg',
+    id: 'astro-rampage', name: 'Astro Rampage', url: 'games/astro-rampage/', img: 'covers/astro-rampage.jpg',
     tags: ['Shooter', 'Action', 'Roguelike'], cat: 'action',
     desc: 'Twin-stick space shooter: splitting asteroids, chasers, gunners, motherships every 5 waves, and a hangar to buy multishot, drones, shields and bombs between waves.',
     pitch: 'Twin-stick shooter with an upgrade hangar.',
     sessionHint: '~5–20 min · wave based', vibe: 'intense', live: true, isNew: true,
   },
   'pulse-runner': {
-    id: 'pulse-runner', name: 'Pulse Runner', url: 'games/pulse-runner/', img: 'games/pulse-runner/cover.svg',
+    id: 'pulse-runner', name: 'Pulse Runner', url: 'games/pulse-runner/', img: 'covers/pulse-runner.jpg',
     tags: ['Runner', 'Arcade', 'Endless'], cat: 'arcade',
     desc: 'Endless neon runner: double jump, slide, stomp drones, dodge saws across five biomes. Three missions per run and a coin shop full of skins.',
     pitch: 'Endless runner with missions and unlockable skins.',
     sessionHint: '~1–4 min runs · one more try', vibe: 'quick', live: true, isNew: true,
   },
   'fusion-2048': {
-    id: 'fusion-2048', name: 'Fusion 2048', url: 'games/fusion-2048/', img: 'games/fusion-2048/cover.svg',
+    id: 'fusion-2048', name: 'Fusion 2048', url: 'games/fusion-2048/', img: 'covers/fusion-2048.jpg',
     tags: ['Puzzle', 'Casual', 'Classic'], cat: 'puzzle',
     desc: 'The 2048 merge puzzle with smooth animations, multi-merge combos, undo, Hammer and Swap powers, a 5×5 Mega board and a timed Rush mode.',
     pitch: '2048 with combos, powers and a Rush mode.',
     sessionHint: 'Chill · play at your pace', vibe: 'chill', live: true, isNew: true,
   },
   'last-bastion': {
-    id: 'last-bastion', name: 'Last Bastion', url: 'games/last-bastion/', img: 'games/last-bastion/cover.svg',
+    id: 'last-bastion', name: 'Last Bastion', url: 'games/last-bastion/', img: 'covers/last-bastion.jpg',
     tags: ['Strategy', 'Tower defense', 'Endless'], cat: 'strategy',
     desc: 'Tower defense with six towers (Blaster, Cannon, Frost, Laser, Tesla, Railgun) and four tiers each, seven enemy types, bosses every 10 waves, three maps and 3× speed.',
     pitch: 'Tower defense: 6 towers, bosses, endless waves.',
     sessionHint: '~15–40 min · deep strategy', vibe: 'chill', live: true, isNew: true,
   },
   'crypt-delver': {
-    id: 'crypt-delver', name: 'Crypt Delver', url: 'games/crypt-delver/', img: 'games/crypt-delver/cover.svg',
+    id: 'crypt-delver', name: 'Crypt Delver', url: 'games/crypt-delver/', img: 'covers/crypt-delver.jpg',
     tags: ['Roguelike', 'Strategy', 'RPG'], cat: 'strategy',
     desc: 'Turn-based roguelike: procedural floors with fog of war, eleven monsters, weapons and armor, Blast and Blink scrolls, shrines, traps and a boss every 5 floors.',
     pitch: 'Turn-based dungeon crawl. Permadeath. Loot.',
@@ -391,6 +391,41 @@ function bumpPlayStreak() {
   } catch {
     return 1;
   }
+}
+
+const SPOT_ORDER = () => { const f = nkDailyFeatured(); return ['nikolympia-strike', f, 'last-bastion', 'pulse-runner', 'astro-rampage', 'void-survivors', 'crypt-delver', 'fusion-2048'].filter((v, i, a) => a.indexOf(v) === i).slice(0, 6); };
+let spotIdx = 0, spotTimer = null;
+function renderSpotlight() {
+  const stage = document.getElementById('spot-stage'), list = document.getElementById('spot-list');
+  if (!stage || !list) return;
+  const ids = SPOT_ORDER();
+  const feat = nkDailyFeatured();
+  const show = (i) => {
+    spotIdx = (i + ids.length) % ids.length;
+    const g = GAMES_DB[ids[spotIdx]];
+    const badge = g.id === feat ? '⭐ Featured today · 2× XP' : g.multi ? '👥 Play online with friends' : '🎮 Real 3D';
+    stage.innerHTML = `<a class="spot-card" href="${g.url}" onclick="trackPlay('${g.id}')" style="--img:url('${g.img}')">
+        <img src="${g.img}" alt="${g.name} gameplay" class="spot-img" fetchpriority="high">
+        <span class="spot-shade"></span>
+        <span class="spot-badge">${badge}</span>
+        <span class="spot-info">
+          <strong class="spot-title">${g.name}</strong>
+          <span class="spot-pitch">${g.pitch || ''}</span>
+          <span class="spot-tags">${g.tags.map((t) => `<em>${t}</em>`).join('')}</span>
+          <span class="spot-play">&#9654; Play now</span>
+        </span>
+      </a>
+      <div class="spot-dots">${ids.map((_, k) => `<button type="button" class="${k === spotIdx ? 'on' : ''}" data-k="${k}" aria-label="Show game ${k + 1}"></button>`).join('')}</div>
+      <button type="button" class="spot-nav spot-prev" aria-label="Previous">&#8249;</button><button type="button" class="spot-nav spot-next" aria-label="Next">&#8250;</button>`;
+    stage.querySelectorAll('.spot-dots button').forEach((b) => b.addEventListener('click', () => { show(+b.dataset.k); restart(); }));
+    stage.querySelector('.spot-prev').addEventListener('click', () => { show(spotIdx - 1); restart(); });
+    stage.querySelector('.spot-next').addEventListener('click', () => { show(spotIdx + 1); restart(); });
+    list.querySelectorAll('.spot-item').forEach((el) => el.classList.toggle('on', el.dataset.id === g.id));
+  };
+  const restart = () => { clearInterval(spotTimer); spotTimer = setInterval(() => { if (!document.hidden) show(spotIdx + 1); }, 6500); };
+  list.innerHTML = ids.map((id) => { const g = GAMES_DB[id]; return `<a class="spot-item" data-id="${id}" href="${g.url}" onclick="trackPlay('${id}')"><img src="${g.img}" alt="" loading="lazy"><span><b>${g.name}</b><small>${g.pitch || ''}</small></span></a>`; }).join('');
+  list.querySelectorAll('.spot-item').forEach((el, k) => el.addEventListener('mouseenter', () => { show(k); restart(); }));
+  show(spotIdx); restart();
 }
 
 function renderHeroGames() {
@@ -871,19 +906,21 @@ document.addEventListener('click', e => {
 
 // ─── GAME CARDS ───
 const GAME_FILTERS = [
-  { id: 'all', label: 'All' },
-  { id: 'new', label: '✨ New' },
-  { id: 'action', label: 'Action' },
-  { id: 'arcade', label: 'Arcade' },
-  { id: 'puzzle', label: 'Puzzle' },
-  { id: 'strategy', label: 'Strategy' },
-  { id: 'idle', label: 'Idle' },
+  { id: 'all', label: '🎮 All' },
+  { id: 'multi', label: '👥 Multiplayer' },
+  { id: 'action', label: '⚔️ Action' },
+  { id: 'arcade', label: '🕹️ Arcade' },
+  { id: 'puzzle', label: '🧩 Puzzle' },
+  { id: 'strategy', label: '♟️ Strategy' },
+  { id: 'idle', label: '🌙 Idle' },
 ];
 let gameFilter = 'all';
 let gameSearch = '';
+const GRID_ORDER = ['nikolympia-strike', 'last-bastion', 'pulse-runner', 'astro-rampage', 'crypt-delver', 'shatter-break', 'stack-storm', 'void-survivors', 'neon-serpent', 'fusion-2048', 'survival-danmaku', 'up-or-lose', 'ascension-protocol'];
 function filteredGames() {
-  let list = Object.values(GAMES_DB).filter((g) => g.live);
+  let list = Object.values(GAMES_DB).filter((g) => g.live).sort((a, b) => GRID_ORDER.indexOf(a.id) - GRID_ORDER.indexOf(b.id));
   if (gameFilter === 'new') list = list.filter((g) => g.isNew);
+  else if (gameFilter === 'multi') list = list.filter((g) => g.multi);
   else if (gameFilter !== 'all') list = list.filter((g) => g.cat === gameFilter);
   if (gameSearch) {
     const q = gameSearch.toLowerCase();
@@ -896,15 +933,18 @@ function renderGameFilters() {
   if (!el) return;
   const all = Object.values(GAMES_DB).filter((g) => g.live);
   el.innerHTML = GAME_FILTERS.map((f) => {
-    const n = f.id === 'all' ? all.length : f.id === 'new' ? all.filter((g) => g.isNew).length : all.filter((g) => g.cat === f.id).length;
+    const n = f.id === 'all' ? all.length : f.id === 'new' ? all.filter((g) => g.isNew).length : f.id === 'multi' ? all.filter((g) => g.multi).length : all.filter((g) => g.cat === f.id).length;
     if (!n) return '';
     return `<button type="button" class="games-chip${gameFilter === f.id ? ' active' : ''}" data-filter="${f.id}">${f.label} <span>${n}</span></button>`;
   }).join('');
   el.querySelectorAll('.games-chip').forEach((b) => b.addEventListener('click', () => { gameFilter = b.dataset.filter; renderAllGamesGrid(); }));
-  const search = document.getElementById('games-search');
-  if (search && !search.dataset.bound) {
-    search.dataset.bound = '1';
-    search.addEventListener('input', () => { gameSearch = search.value.trim(); renderAllGamesGrid(); });
+  const search = document.getElementById('games-search'), navSearch = document.getElementById('nav-search');
+  const sync = (src) => { gameSearch = src.value.trim(); if (search && search !== src) search.value = src.value; if (navSearch && navSearch !== src) navSearch.value = src.value; renderAllGamesGrid(); };
+  if (search && !search.dataset.bound) { search.dataset.bound = '1'; search.addEventListener('input', () => sync(search)); }
+  if (navSearch && !navSearch.dataset.bound) {
+    navSearch.dataset.bound = '1';
+    navSearch.addEventListener('input', () => { sync(navSearch); const g = document.getElementById('games'); if (g && navSearch.value && g.getBoundingClientRect().top > 200) g.scrollIntoView({ behavior: 'smooth' }); });
+    navSearch.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const first = filteredGames()[0]; if (first) { trackPlay(first.id); location.href = first.url; } } });
   }
 }
 function renderAllGamesGrid() {
@@ -974,31 +1014,25 @@ function renderGameCard(game, opts = {}) {
   }
 
   const vibe = game.vibe || 'default';
-  const sessionLine = game.sessionHint ? `<p class="game-card-session">${game.sessionHint}</p>` : '';
-  const delayAttr = opts.cardIndex != null ? ` style="animation-delay:${opts.cardIndex * 0.05}s"` : '';
+  const delayAttr = opts.cardIndex != null ? ` style="animation-delay:${Math.min(opts.cardIndex, 12) * 0.04}s"` : '';
   const comp = renderGameCompetitionHtml(game.id);
-  return `<div class="game-card game-card--${vibe} anim-card"${delayAttr}>
-    <div class="game-card-media">
-      <span class="game-card-live-pill${game.isNew ? ' is-new' : ''}" aria-hidden="true">${game.id === nkDailyFeatured() ? '⭐ 2× XP' : game.isNew ? 'NEW' : 'LIVE'}</span>
-      <img src="${game.img}" alt="${game.name}" class="game-card-img" loading="lazy">
-    </div>
+  const pill = game.id === nkDailyFeatured() ? '⭐ 2× XP today' : game.multi ? '👥 Online' : '3D';
+  return `<article class="game-card game-card--${vibe} anim-card"${delayAttr}>
+    <a href="${game.url}" class="game-card-media" onclick="trackPlay('${game.id}')" aria-label="Play ${game.name}">
+      <span class="game-card-live-pill${game.multi ? ' is-new' : ''}" aria-hidden="true">${pill}</span>
+      <img src="${game.img}" alt="${game.name} — gameplay" class="game-card-img" loading="lazy" width="480" height="270">
+      <span class="game-card-play" aria-hidden="true">&#9654;</span>
+    </a>
     <div class="game-card-body">
-      <h3>${game.name}</h3>
-      <div class="game-card-tags">
-        ${game.tags.map(t => `<span class="game-tag${t === 'Action' ? ' action' : ''}">${t}</span>`).join('')}
+      <div class="game-card-head">
+        <h3><a href="${game.url}" onclick="trackPlay('${game.id}')">${game.name}</a></h3>
+        <button class="game-like-btn${isLiked ? ' liked' : ''}" onclick="handleLike('${game.id}',this)" title="${isLiked ? 'Unlike' : 'Like'}">&#9829;</button>
       </div>
-      ${sessionLine}
+      <p class="game-card-pitch">${game.pitch || ''}</p>
+      <div class="game-card-tags">${game.tags.map((t) => `<span class="game-tag${t === 'Action' ? ' action' : ''}">${t}</span>`).join('')}<span class="game-tag game-tag--time">${(game.sessionHint || '').split('·')[0].trim()}</span></div>
       ${comp}
-      <p>${game.desc}</p>
-      <div class="game-card-footer">
-        <a href="${game.url}" class="game-play-btn" onclick="trackPlay('${game.id}')">&#9654; Run it</a>
-        <div style="display:flex;align-items:center;gap:.5rem">
-          <button class="game-like-btn${isLiked ? ' liked' : ''}" onclick="handleLike('${game.id}',this)" title="${isLiked ? 'Unlike' : 'Like'}">&#9829;</button>
-          <span class="game-status live">&#9679; Live</span>
-        </div>
-      </div>
     </div>
-  </div>`;
+  </article>`;
 }
 
 async function handleLike(gameId, btn) {
@@ -1011,6 +1045,7 @@ async function handleLike(gameId, btn) {
 
 // ─── RENDER SECTIONS ───
 function renderSections() {
+  renderSpotlight();
   renderHeroGames();
   renderProfileCard();
   renderComingSoonRow();

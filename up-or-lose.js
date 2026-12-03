@@ -1046,6 +1046,14 @@
   }
 
   function draw(d) {
+    // Real-time 3D world (uol3d.js) when available; classic 2D otherwise.
+    if (window.UOL3D && window.UOL3D.ready) {
+      ctx.clearRect(0, 0, CW, CH);
+      try { window.UOL3D.frame({ platforms, powerups, player, camY, poisonTopY, particles, heightPx, runTime, PW, PH }); } catch (e) { console.error(e); }
+    } else draw2D(d);
+    drawHud();
+  }
+  function draw2D(d) {
     const hue = 210 + Math.min(140, heightPx / 45);
     const g = ctx.createLinearGradient(0, 0, 0, CH);
     g.addColorStop(0, 'hsl(' + hue + ',35%,8%)');
@@ -1119,7 +1127,8 @@
       ctx.fill();
       ctx.globalAlpha = 1;
     }
-
+  }
+  function drawHud() {
     document.getElementById('uol-hud-h').textContent = String(heightPx);
 
     const feetHud = player.y + PH;

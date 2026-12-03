@@ -117,3 +117,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* In-game side panel (used by some games) */
 .nk-side{position:absolute;right:.6rem;top:.6rem;z-index:3}
+
+/* 3D games: WebGL view fills the stage, the 2D canvas is a transparent overlay on top */
+.nk-three .nk-stage{background:#05080c}
+.nk-three #nk-gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.nk-three #nk-canvas{position:absolute;inset:0;border-radius:0;box-shadow:none;background:transparent;z-index:1}
+.nk-three .nk-overlay{background:linear-gradient(90deg,rgba(3,6,9,.86),rgba(3,6,9,.55));backdrop-filter:blur(3px)}
+.nk-load3d{position:absolute;left:50%;bottom:1.2rem;transform:translateX(-50%);z-index:20;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.15);border-radius:99px;padding:.35rem .9rem;font:700 .78rem system-ui;color:#e2e8f0;display:flex;align-items:center;gap:.6rem;transition:opacity .4s}
+.nk-load3d i{display:block;width:120px;height:5px;border-radius:9px;background:rgba(255,255,255,.12);overflow:hidden}
+.nk-load3d i b{display:block;height:100%;width:0;background:var(--nk-accent,#2ec4b6);transition:width .2s}
+.nk-load3d.done{opacity:0;pointer-events:none}

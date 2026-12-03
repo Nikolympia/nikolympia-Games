@@ -401,31 +401,51 @@
 
     const $ = (s) => root.querySelector(s);
     const canvas = $('#nk-canvas');
-    const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true }) || canvas.getContext('2d');
+    const three = !!cfg.three;
+    if (three) root.classList.add('nk-three');
+    const ctx = three ? canvas.getContext('2d') : (canvas.getContext('2d', { alpha: false, desynchronized: true }) || canvas.getContext('2d'));
     const stage = $('#nk-stage');
     A.canvas = canvas; A.ctx = ctx; A.stage = stage; A.touchLayer = $('#nk-touch');
     A.menuExtra = $('#nk-menu-extra'); A.pauseExtra = $('#nk-pause-extra');
-    let scale = 1, dpr = 1;
+    let scale = 1, dpr = 1, ox = 0, oy = 0;
+    A.three = three;
 
     function fit() {
       const r = stage.getBoundingClientRect();
       const s = Math.min(r.width / W, r.height / H);
       scale = s > 0 ? s : 1;
       dpr = Math.min(global.devicePixelRatio || 1, 2);
-      canvas.style.width = Math.floor(W * scale) + 'px';
-      canvas.style.height = Math.floor(H * scale) + 'px';
-      canvas.width = Math.floor(W * scale * dpr);
-      canvas.height = Math.floor(H * scale * dpr);
+      if (three) {
+        // 3D mode: the overlay covers the whole stage; logical W×H is centred ("contain") inside it.
+        ox = Math.floor((r.width - W * scale) / 2); oy = Math.floor((r.height - H * scale) / 2);
+        canvas.style.width = Math.floor(r.width) + 'px';
+        canvas.style.height = Math.floor(r.height) + 'px';
+        canvas.width = Math.floor(r.width * dpr);
+        canvas.height = Math.floor(r.height * dpr);
+      } else {
+        canvas.style.width = Math.floor(W * scale) + 'px';
+        canvas.style.height = Math.floor(H * scale) + 'px';
+        canvas.width = Math.floor(W * scale * dpr);
+        canvas.height = Math.floor(H * scale * dpr);
+      }
       ctx.imageSmoothingEnabled = !cfg.pixelated;
+      if (A.onResize) A.onResize();
     }
     global.addEventListener('resize', fit);
     if (global.ResizeObserver) new ResizeObserver(fit).observe(stage);
     fit();
 
-    A.toLogical = function (cx, cy) {
+    /** Screen → overlay logical coords (the W×H box). In 3D games A.pick() maps onto the board instead. */
+    A.toOverlay = function (cx, cy) {
       const r = canvas.getBoundingClientRect();
+      if (three) return { x: (cx - r.left - ox) / scale, y: (cy - r.top - oy) / scale };
       return { x: (cx - r.left) / r.width * W, y: (cy - r.top) / r.height * H };
     };
+    A.toLogical = function (cx, cy) {
+      if (A.pick) { const p = A.pick(cx, cy); if (p) return p; }
+      return A.toOverlay(cx, cy);
+    };
+    A.overlayBox = () => ({ ox, oy, scale, dpr });
 
     // ── HUD ──
     const hudEl = $('#nk-hud');
@@ -809,8 +829,14 @@
       A.shakeAmt *= Math.pow(0.002, dt);
       if (A.shakeAmt < 0.3) A.shakeAmt = 0;
       const k = scale * dpr;
-      ctx.setTransform(k, 0, 0, k, 0, 0);
-      if (A.shakeAmt > 0) ctx.translate((Math.random() - 0.5) * A.shakeAmt, (Math.random() - 0.5) * A.shakeAmt);
+      if (three) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.setTransform(k, 0, 0, k, ox * dpr, oy * dpr);
+      } else {
+        ctx.setTransform(k, 0, 0, k, 0, 0);
+        if (A.shakeAmt > 0) ctx.translate((Math.random() - 0.5) * A.shakeAmt, (Math.random() - 0.5) * A.shakeAmt);
+      }
       if (renderFn) { try { renderFn(ctx, dt); } catch (e) { console.error(e); } }
       requestAnimationFrame(frame);
     }
