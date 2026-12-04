@@ -41,9 +41,13 @@ function build(v) {
   const g1 = new T.Mesh(new T.PlaneGeometry(100, 100), inner); g1.rotation.x = -Math.PI / 2; g1.receiveShadow = true; sc.add(g1);
   const outer = V.mat('sand', { color: 0x3a3247, roughness: 1 }); V.fitRepeat(outer, 400, 400, 4);
   const g0 = new T.Mesh(new T.PlaneGeometry(400, 400), outer); g0.rotation.x = -Math.PI / 2; g0.position.y = -0.02; g0.receiveShadow = true; sc.add(g0);
-  // glowing arena border
-  const neon = new T.MeshStandardMaterial({ color: 0x050505, emissive: 0x00ffcc, emissiveIntensity: 2 });
-  for (const [w, d, x, z] of [[100, 0.25, 0, -50], [100, 0.25, 0, 50], [0.25, 100, -50, 0], [0.25, 100, 50, 0]]) { const m = new T.Mesh(new T.BoxGeometry(w, 0.5, d), neon); m.position.set(x, 0.25, z); sc.add(m); }
+  // arena border: low stone wall with a faint, soft teal trim (no harsh neon)
+  const wallMat = V.mat('moon', { repeat: [20, 1], color: 0x6a6480, roughness: 0.95 });
+  const wallTrim = new T.MeshStandardMaterial({ color: 0x1d3b38, emissive: 0x0f8a78, emissiveIntensity: 0.25, roughness: 0.7 });
+  for (const [w, d, x, z] of [[100.6, 0.6, 0, -50], [100.6, 0.6, 0, 50], [0.6, 100.6, -50, 0], [0.6, 100.6, 50, 0]]) {
+    const m = new T.Mesh(new T.BoxGeometry(w, 0.6, d), wallMat); m.position.set(x, 0.3, z); m.castShadow = true; m.receiveShadow = true; sc.add(m);
+    const t = new T.Mesh(new T.BoxGeometry(w + 0.02, 0.05, d + 0.02), wallTrim); t.position.set(x, 0.62, z); sc.add(t);
+  }
   // obsidian pillars scattered around for depth
   const rockMat = V.mat('moon', { repeat: [1, 1], color: 0x5b5470, roughness: 0.9 });
   const rnd = NKRand(77);
