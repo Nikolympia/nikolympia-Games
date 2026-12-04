@@ -349,6 +349,8 @@ function initCloudSaveSync(){
   });
   firebase.auth().onAuthStateChanged(async user=>{
     if(!user)return;
+    // signing in moves this device's coins to the account wallet on the server
+    syncWallet().then(()=>{if(state==='title')showTitle();else if(state==='shop')showShop(true);});
     if(state==='playing'){
       pushSaveToCloud(loadSave());
       return;
@@ -370,7 +372,34 @@ function initCloudSaveSync(){
   });
 }
 function getCoins(){return loadSave().coins}
-function addCoins(n){const s=loadSave();s.coins+=n;saveSave(s);return s.coins}
+// Coins + upgrades are kept on the score server; the local save is only a display copy.
+// Chest coins found during a run are added to the run's total and credited by the server at the end.
+let runChest=0, walletBusy=false;
+function addCoins(n){runChest+=n;return getCoins()+runChest}
+const WALLET_KEY='nk_wallet';
+async function walletCall(path,extra,opts){
+  const body=Object.assign({wallet:localStorage.getItem(WALLET_KEY)||''},extra||{});
+  try{const u=typeof firebase!=='undefined'&&firebase.auth&&firebase.auth().currentUser;if(u)body.idToken=await u.getIdToken()}catch(_){}
+  try{
+    const r=await fetch('/api/econ/void/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),keepalive:!!(opts&&opts.keepalive),credentials:'omit'});
+    const d=await r.json();
+    if(d&&d.wallet)localStorage.setItem(WALLET_KEY,d.wallet);
+    if(d&&typeof d.coins==='number'){const sv=loadSave();sv.coins=d.coins;sv.meta=d.levels||{};saveSave(normalizeSave(sv),{skipCloud:true});}
+    return d;
+  }catch(e){return{ok:false,error:'offline'}}
+}
+async function syncWallet(){
+  const extra={};
+  if(!localStorage.getItem('nk_void_legacy_sent')){const sv=loadSave();extra.legacy={coins:sv.coins,data:sv.meta};}
+  const d=await walletCall('wallet',extra);
+  if(d&&d.ok)localStorage.setItem('nk_void_legacy_sent','1');
+  return d;
+}
+async function creditRun(opts){
+  if(!window.NKScores||!NKScores.ticket)return null;
+  const token=await NKScores.ticket('void_survivors');if(!token)return null;
+  return walletCall('earn',{token,kills,seconds:Math.floor(gtime),bosses:bossesKilled,chest:runChest},opts);
+}
 function isCharUnlocked(id){
   const c=CHARACTERS[id];if(!c.unlock)return true;
   const s=loadSave();
@@ -447,7 +476,7 @@ function initGame(charId){
   selectedChar=charId||'voidwalker';
   const ch=CHARACTERS[selectedChar];
   const sv=loadSave();const m=sv.meta||{};
-  gtime=0;kills=0;bossesKilled=0;spawnTimer=2.5;
+  gtime=0;kills=0;bossesKilled=0;runChest=0;spawnTimer=2.5;
   orbAngle=0;orbHits=new Map();pendingLvls=0;bossLevels=new Set();
   damageDealt={};screenFlash=0;freezeFrames=0;
 
@@ -1030,8 +1059,7 @@ function endRun(victory){
   gamePaused=false;
   stopMusic();
   const sv=loadSave();
-  const coinsEarned=kills+Math.floor(gtime/60)*5+bossesKilled*50;
-  sv.coins+=coinsEarned;
+  const coinsEarned=kills+Math.floor(gtime/60)*5+bossesKilled*50+runChest;
   sv.totalKills+=kills;
   if(gtime>sv.maxTime)sv.maxTime=gtime;
   if(player.level>sv.maxLevel)sv.maxLevel=player.level;
@@ -1045,6 +1073,7 @@ function endRun(victory){
   submitOnlineScore(uname,onlineScore,Math.floor(gtime),`Lv${player.level} ${kills}kills`);
 
   showGameOverScreen(coinsEarned);
+  creditRun().then(d=>{const el=document.getElementById('shop-coins');if(d&&d.ok&&el)el.querySelector('span').textContent=d.coins;});
 
   fetchGlobalLB().then(()=>{
     renderGlobalLB('go-global-lb',uname);
@@ -1153,7 +1182,8 @@ function showCharSelect(){
   document.getElementById('char-screen').classList.remove('hidden');
 }
 
-function showShop(){
+function showShop(fromServer){
+  if(!fromServer)syncWallet().then(d=>{if(d&&d.ok&&state!=='playing'&&!document.getElementById('shop-screen').classList.contains('hidden'))showShop(true)});
   hideAll();
   const sv=loadSave();
   document.getElementById('shop-coins').querySelector('span').textContent=sv.coins;
@@ -1169,8 +1199,8 @@ function showShop(){
       <button class="buy-btn" ${canBuy?'':'disabled'}>${maxed?'MAX':'💰 '+cost}</button>`;
     if(canBuy){
       item.querySelector('.buy-btn').onclick=()=>{
-        const s2=loadSave();if(s2.coins<def.costs[s2.meta[id]||0])return;
-        s2.coins-=def.costs[s2.meta[id]||0];s2.meta[id]=(s2.meta[id]||0)+1;saveSave(s2,{immediateCloud:true});showShop();
+        if(walletBusy)return;walletBusy=true;
+        walletCall('buy',{id}).then(d=>{walletBusy=false;if(!d.ok&&d.error==='offline')alert('Could not reach the server — check your connection.');showShop();});
       };
     }
     ctr.appendChild(item);
@@ -1197,6 +1227,7 @@ function quitSaveRun(why){
   const sc=getRunScore(); if(sc<=0)return null;
   quitSaved=true;
   const sv=loadSave(); if(gtime>sv.maxTime){sv.maxTime=gtime;saveSave(sv)}
+  creditRun({keepalive:true});
   return submitOnlineScore(getUsername(),sc,Math.floor(gtime),`Lv${player.level} ${kills}kills quit`,{keepalive:true});
 }
 nkWireQuitSave(quitSaveRun,'#back-to-hub');
@@ -1495,6 +1526,7 @@ window.addEventListener('load',()=>{
       console.error('Canvas 2D not available');
     }
     showTitle();
+    syncWallet().then(d=>{if(d&&d.ok&&state==='title')showTitle();});
   }catch(e){
     console.error('Game boot failed:',e);
     document.getElementById('title-screen')?.classList.remove('hidden');

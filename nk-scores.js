@@ -54,5 +54,19 @@
     return d.tops || {};
   }
 
-  global.NKScores = { startRun, submit, board, tops, hasTicket: (g) => !!tickets[g] };
+  /** Server-side coins/unlocks: NKWallet.call(game, 'wallet'|'earn'|'buy', extra, {keepalive}) */
+  const WALLET_KEY = 'nk_wallet';
+  async function walletCall(game, action, extra, opts) {
+    const body = Object.assign({ wallet: localStorage.getItem(WALLET_KEY) || '' }, extra || {});
+    try { const u = typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser; if (u) body.idToken = await u.getIdToken(); } catch (_) {}
+    try {
+      const res = await fetch(API + '/econ/' + game + '/' + action, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: !!(opts && opts.keepalive), credentials: 'omit' });
+      const d = await res.json();
+      if (d && d.wallet) localStorage.setItem(WALLET_KEY, d.wallet);
+      return d || { ok: false };
+    } catch (e) { return { ok: false, error: 'offline' }; }
+  }
+  global.NKWallet = { call: walletCall };
+
+  global.NKScores = { startRun, submit, board, tops, hasTicket: (g) => !!tickets[g], ticket: (g) => tickets[g] || Promise.resolve(null) };
 })(typeof window !== 'undefined' ? window : globalThis);

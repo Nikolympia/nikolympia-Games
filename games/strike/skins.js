@@ -48,6 +48,39 @@ export function buy(kind, id) {
   p.coins -= item.price; owned.push(id); if (kind === 'outfit') p.outfit = id; else p.skin = id;
   saveProfile(p); return { ok: true, bought: true };
 }
+// Coins and owned items live on the score server; the local profile is a display copy.
+export function applyWallet(d) {
+  if (!d || typeof d.coins !== 'number') return false;
+  const p = profile(); p.coins = d.coins;
+  const items = Array.isArray(d.items) ? d.items : [];
+  p.outfits = ['standard', ...items.filter((x) => x.startsWith('o:')).map((x) => x.slice(2))].filter((v, i, a) => a.indexOf(v) === i);
+  p.skins = ['factory', ...items.filter((x) => x.startsWith('s:')).map((x) => x.slice(2))].filter((v, i, a) => a.indexOf(v) === i);
+  if (!p.outfits.includes(p.outfit)) p.outfit = 'standard';
+  if (!p.skins.includes(p.skin)) p.skin = 'factory';
+  saveProfile(p); return true;
+}
+export async function syncWallet() {
+  if (!window.NKWallet) return null;
+  const extra = {};
+  if (!localStorage.getItem('nk_strike_legacy_sent')) { const p = profile(); extra.legacy = { coins: p.coins, data: [...p.outfits.map((x) => 'o:' + x), ...p.skins.map((x) => 's:' + x)] }; }
+  const d = await window.NKWallet.call('strike', 'wallet', extra);
+  if (d && d.ok) { localStorage.setItem('nk_strike_legacy_sent', '1'); applyWallet(d); }
+  return d;
+}
+/** Equip an owned item locally, or buy it on the server. */
+export async function buyOnServer(kind, id) {
+  const p = profile(); const list = kind === 'outfit' ? OUTFITS : WEAPON_SKINS; const item = list.find((x) => x.id === id);
+  if (!item) return { ok: false, msg: 'Unknown item' };
+  const owned = kind === 'outfit' ? p.outfits : p.skins;
+  if (owned.includes(id)) { if (kind === 'outfit') p.outfit = id; else p.skin = id; saveProfile(p); return { ok: true, equipped: true }; }
+  if (p.coins < item.price) return { ok: false, msg: `Need ${item.price - p.coins} more coins` };
+  if (!window.NKWallet) return { ok: false, msg: 'The shop needs a connection.' };
+  const d = await window.NKWallet.call('strike', 'buy', { id: (kind === 'outfit' ? 'o:' : 's:') + id });
+  applyWallet(d);
+  if (!d || !d.ok) return { ok: false, msg: d && d.error === 'not enough coins' ? 'Not enough coins' : 'Could not reach the server' };
+  const p2 = profile(); if (kind === 'outfit') p2.outfit = id; else p2.skin = id; saveProfile(p2);
+  return { ok: true, bought: true };
+}
 export function outfitById(id) { return OUTFITS.find((o) => o.id === id) || OUTFITS[0]; }
 
 // ─── Weapon skin textures (generated once each) ───

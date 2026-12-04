@@ -62,6 +62,26 @@ import NK3D from '../nk3d.js';
 
   function bank() { try { return JSON.parse(localStorage.getItem('nk_pr_bank') || '{"coins":0,"owned":["pulse"],"skin":"pulse"}'); } catch (_) { return { coins: 0, owned: ['pulse'], skin: 'pulse' }; } }
   function saveBank(b) { try { localStorage.setItem('nk_pr_bank', JSON.stringify(b)); } catch (_) {} }
+  // Coins and owned skins live on the score server; the local bank is only a display copy.
+  function applyWallet(d) {
+    if (!d || typeof d.coins !== 'number') return;
+    const b = bank(); b.coins = d.coins; b.owned = Array.isArray(d.items) ? d.items : ['pulse'];
+    if (!b.owned.includes(b.skin)) b.skin = 'pulse';
+    saveBank(b);
+  }
+  async function syncBank() {
+    if (!window.NKWallet) return;
+    const extra = {};
+    if (!localStorage.getItem('nk_pr_legacy_sent')) { const b = bank(); extra.legacy = { coins: b.coins, data: b.owned }; }
+    const d = await NKWallet.call('pulse', 'wallet', extra);
+    if (d && d.ok) { localStorage.setItem('nk_pr_legacy_sent', '1'); applyWallet(d); if (A.state === 'menu') renderShop(); }
+  }
+  async function creditRun(opts) {
+    if (!window.NKWallet || !window.NKScores || !coinCount) return;
+    const token = await NKScores.ticket('pulse_runner'); if (!token) return;
+    applyWallet(await NKWallet.call('pulse', 'earn', { token, coins: coinCount }, opts));
+  }
+  syncBank();
 
   function renderShop() {
     const b = bank();
@@ -73,10 +93,14 @@ import NK3D from '../nk3d.js';
       }).join('')}</div>`;
     A.menuExtra.querySelectorAll('[data-skin]').forEach((el) => el.addEventListener('click', () => {
       const bb = bank(); const s = SKINS.find((x) => x.id === el.dataset.skin);
-      if (bb.owned.includes(s.id)) { bb.skin = s.id; A.sfx('click'); }
-      else if (bb.coins >= s.cost) { bb.coins -= s.cost; bb.owned.push(s.id); bb.skin = s.id; A.sfx('coin'); A.unlock('skin'); if (s.id === 'prism') A.unlock('prism'); }
-      else { A.sfx('hurt'); A.toast('Not enough coins — run more!'); }
-      saveBank(bb); renderShop();
+      if (bb.owned.includes(s.id)) { bb.skin = s.id; A.sfx('click'); saveBank(bb); renderShop(); return; }
+      if (bb.coins < s.cost) { A.sfx('hurt'); A.toast('Not enough coins — run more!'); return; }
+      if (!window.NKWallet) { A.toast('Shop needs a connection.'); return; }
+      NKWallet.call('pulse', 'buy', { id: s.id }).then((d) => {
+        if (d && d.ok) { applyWallet(d); const b2 = bank(); b2.skin = s.id; saveBank(b2); A.sfx('coin'); A.unlock('skin'); if (s.id === 'prism') A.unlock('prism'); }
+        else { A.sfx('hurt'); A.toast(d && d.error === 'not enough coins' ? 'Not enough coins — run more!' : 'Could not reach the server.'); applyWallet(d); }
+        renderShop();
+      });
     }));
   }
   A.onMenu = renderShop;
@@ -142,7 +166,7 @@ import NK3D from '../nk3d.js';
     alive = false;
     A.sfx('explode'); A.shake(14);
     P.emit(pl.x, pl.y - pl.h / 2, { n: 60, color: skinTrail(), speed: 350, life: 1 });
-    const b = bank(); b.coins += coinCount; saveBank(b);
+    const b = bank(); b.coins += coinCount; saveBank(b); creditRun();
     const done = mission.filter((m) => m.done).length;
     A.gameOver({
       score: Math.floor(score), title: 'Wiped out',
@@ -463,5 +487,6 @@ import NK3D from '../nk3d.js';
 
   // score so far counts even if you quit mid-run (Hub, menu, restart, closing the tab)
   A.liveScore = () => ({ score: Math.floor(score), text: `${Math.floor(dist)} m (quit)` });
+  A.onQuitSave = () => creditRun({ keepalive: true });
   A.run(update, render);
 })();

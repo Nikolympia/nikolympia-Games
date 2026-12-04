@@ -677,6 +677,7 @@
       const score = Math.max(0, Math.floor(o.score || 0));
       if (score <= 0 || score === quitSavedAt) return Promise.resolve(false);
       quitSavedAt = score;
+      if (typeof A.onQuitSave === 'function') { try { A.onQuitSave(why); } catch (_) {} }
       const seconds = (performance.now() - runStart) / 1000;
       if (score > A.getBest()) lsSet(bestKey, score);
       const p = getProfile(), g = p.games[id] || { plays: 0, best: 0, seconds: 0 };

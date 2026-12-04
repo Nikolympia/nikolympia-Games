@@ -17,6 +17,7 @@
 
 import { GAMES, maxScore, ascensionPhaseOk } from './rules.js';
 import { cleanName, cleanText } from './names.js';
+import { Economy, setupEconomyTables } from './economy.js';
 
 // SHA-256 of the admin key (the key itself is never stored in the repo).
 const ADMIN_HASH = '64d6fa6eb084ac4680b4a616b4b3486a6712c7320a6170de11005d1724732108';
@@ -78,6 +79,8 @@ export class ScoreBoard {
       let secret = this.kv('secret');
       if (!secret) { secret = b64u(crypto.getRandomValues(new Uint8Array(32))); this.setKv('secret', secret); }
       this.key = await crypto.subtle.importKey('raw', unb64u(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+      setupEconomyTables(this.sql);
+      this.econ = new Economy(this.sql, this.key, (t) => this.readTicket(t), (ip, k, m, w) => this.limited(ip, k, m, w));
     });
   }
   kv(k) { const r = this.sql.exec('SELECT v FROM kv WHERE k = ?', k).toArray()[0]; return r ? r.v : null; }
@@ -95,9 +98,15 @@ export class ScoreBoard {
   async fetch(req) {
     const url = new URL(req.url), ip = req.headers.get('x-ip') || '0.0.0.0';
     let body = {};
-    if (req.method === 'POST') { try { body = JSON.parse(await req.text() || '{}'); } catch { return json({ ok: false, error: 'bad json' }, 400); } if (!body || typeof body !== 'object') body = {}; }
+    if (req.method === 'POST') { const raw = await req.text(); if (raw.length > 6000) return json({ ok: false, error: 'too large' }, 413); try { body = JSON.parse(raw || '{}'); } catch { return json({ ok: false, error: 'bad json' }, 400); } if (!body || typeof body !== 'object') body = {}; }
     try {
       await this.ensureImported();
+      const em = url.pathname.match(/^\/api\/econ\/([a-z]+)\/(wallet|earn|buy)$/);
+      if (em) {
+        if (req.method !== 'POST') return json({ ok: false }, 405);
+        const [status, out] = await this.econ.handle(em[1], em[2], body, ip);
+        return json(out, status);
+      }
       switch (url.pathname) {
         case '/api/run': return req.method === 'POST' ? await this.startRun(body, ip) : json({ ok: false }, 405);
         case '/api/score': return req.method === 'POST' ? await this.submit(body, ip) : json({ ok: false }, 405);

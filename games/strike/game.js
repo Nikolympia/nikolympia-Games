@@ -11,7 +11,7 @@ import { createNet, makeId, makeRoomCode } from './net.js';
 import { loadAll, store } from './assets.js';
 import { setSoldierSource, makeSoldier, updateSoldier, applyOutfit } from './characters.js';
 import { MAP_LIST, rayBoxes } from './maps.js';
-import { OUTFITS, WEAPON_SKINS, profile, saveProfile, buy, outfitById, skinMaterial } from './skins.js';
+import { OUTFITS, WEAPON_SKINS, profile, saveProfile, buyOnServer, applyWallet, syncWallet, outfitById, skinMaterial } from './skins.js';
 
 const MATCH_SECONDS = { arsenal: 600, dm: 480, tdm: 540 };
 const FRAG_LIMIT = 25, TEAM_LIMIT = 40;
@@ -75,6 +75,7 @@ function initMenu() {
   nameIn.value = getName();
   nameIn.addEventListener('change', () => setName(nameIn.value));
   refreshHeader();
+  syncWallet().then((d) => { if (d && d.ok) { refreshHeader(); if ($('#locker-coins') && document.querySelector('.lk-item')) renderLockerGrids(); } });
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.tab)));
   document.querySelectorAll('[data-mode]').forEach((b) => {
     b.classList.toggle('active', b.dataset.mode === S.mode);
@@ -206,8 +207,8 @@ function renderLockerGrids() {
     <b>${esc(it.name)}</b><small>${eq ? 'EQUIPPED' : owned ? 'Owned · equip' : '🪙 ' + it.price.toLocaleString()}</small></button>`;
   $('#outfit-grid').innerHTML = OUTFITS.map((o) => card('outfit', o, p.outfits.includes(o.id), p.outfit === o.id)).join('');
   $('#skin-grid').innerHTML = WEAPON_SKINS.map((o) => card('skin', o, p.skins.includes(o.id), p.skin === o.id)).join('');
-  document.querySelectorAll('.lk-item').forEach((b) => b.addEventListener('click', () => {
-    const r = buy(b.dataset.kind, b.dataset.id);
+  document.querySelectorAll('.lk-item').forEach((b) => b.addEventListener('click', async () => {
+    const r = await buyOnServer(b.dataset.kind, b.dataset.id);
     if (!r.ok) { sfx('empty'); toast(r.msg); return; }
     sfx(r.bought ? 'buy' : 'click'); if (r.bought) toast('Unlocked and equipped!');
     renderLockerGrids(); refreshLockerModel(); refreshHeader();
@@ -269,12 +270,19 @@ function afterJoin(code, kind) {
   lastRound = -1;
   onMeta(G.net.meta);
 }
+async function creditMatch(o, opts) {
+  if (!window.NKWallet || !window.NKScores) return;
+  const token = await NKScores.ticket('strike'); if (!token) return;
+  const d = await NKWallet.call('strike', 'earn', Object.assign({ token }, o), opts);
+  if (applyWallet(d)) refreshHeader();
+}
 // leaving mid-match still posts the kills you got
 function quitSaveMatch() {
   if (submitted || !G.inMatch || !G.me) return null;
   const me = G.me, score = (me.kills || 0) * 100 + (me.hs || 0) * 30;
   if (score <= 0) return null;
   submitted = true;
+  creditMatch({ kills: me.kills || 0, hs: me.hs || 0, win: false }, { keepalive: true });
   return submitScore(score, `${me.kills} kills · left match`, { keepalive: true });
 }
 function leave() {
@@ -675,7 +683,8 @@ function showEnd(m) {
     const coins = 25 + me.kills * 10 + (me.hs || 0) * 5 + (iWon ? 150 : 0);
     const xp = 15 + me.kills * 6 + (iWon ? 80 : 0);
     const p = profile();
-    p.coins += coins;
+    p.coins += coins; // shown now; the server credits the real amount below
+    creditMatch({ kills: me.kills, hs: me.hs || 0, win: iWon });
     Object.assign(p.stats, { kills: p.stats.kills + me.kills, deaths: p.stats.deaths + me.deaths, wins: p.stats.wins + (iWon ? 1 : 0), matches: p.stats.matches + 1, hs: p.stats.hs + (me.hs || 0), shots: p.stats.shots + RUN.shots, hits: p.stats.hits + RUN.hits, bestStreak: Math.max(p.stats.bestStreak, RUN.bestStreak || 0) });
     saveProfile(p); addXp(xp); refreshHeader();
     const acc = RUN.shots ? Math.round(RUN.hits / RUN.shots * 100) : 0;
