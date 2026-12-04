@@ -24,7 +24,7 @@ const ADMIN_HASH = '64d6fa6eb084ac4680b4a616b4b3486a6712c7320a6170de11005d172473
 const FIREBASE_PROJECT = 'nikolympia-games';
 const FIREBASE_WEB_KEY = 'AIzaSyB8al6E_vdGswtlt4u-2-_EUd_N4jvtd-A';
 
-const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff' };
+const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff', 'cache-control': 'no-store', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' };
 const json = (obj, status = 200, extra = {}) => new Response(JSON.stringify(obj), { status, headers: { ...JSON_HEADERS, ...extra } });
 
 export default {
@@ -268,7 +268,7 @@ export class ScoreBoard {
 async function fetchFirestoreTop(collection, limit) {
   const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents:runQuery?key=${FIREBASE_WEB_KEY}`;
   const res = await fetch(url, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
+    method: 'POST', headers: { 'content-type': 'application/json', referer: 'https://nikolympiagames.com/' },
     body: JSON.stringify({ structuredQuery: { from: [{ collectionId: collection }], orderBy: [{ field: { fieldPath: 'score' }, direction: 'DESCENDING' }], limit } }),
   });
   if (!res.ok) throw new Error('firestore ' + res.status);

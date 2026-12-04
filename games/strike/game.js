@@ -94,7 +94,7 @@ function initMenu() {
   $('#fps').classList.toggle('hidden', !S.showFps);
   applyCrosshair();
   const params = new URLSearchParams(location.search);
-  if (params.get('room')) { $('#join-code').value = params.get('room').toUpperCase(); $('#join-code').focus(); }
+  if (params.get('room')) { $('#join-code').value = params.get('room').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); $('#join-code').focus(); }
   if (matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches) $('#mobile-note').classList.remove('hidden');
   // play-mode cards (Online / Vs Bots / Private)
   document.querySelectorAll('[data-pm]').forEach((b) => b.addEventListener('click', () => { sfx('click'); setPlayMode(b.dataset.pm); }));
@@ -111,8 +111,8 @@ function initMenu() {
   $('#btn-practice').addEventListener('click', () => startSession('offline'));
   $('#btn-create').addEventListener('click', () => startSession('online'));
   $('#btn-local').addEventListener('click', () => startSession('local'));
-  $('#btn-join').addEventListener('click', () => joinSession($('#join-code').value.trim().toUpperCase(), 'online'));
-  $('#btn-join-local').addEventListener('click', () => joinSession($('#join-code').value.trim().toUpperCase(), 'local'));
+  $('#btn-join').addEventListener('click', () => joinSession($('#join-code').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), 'online'));
+  $('#btn-join-local').addEventListener('click', () => joinSession($('#join-code').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6), 'local'));
   $('#join-code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#btn-join').click(); });
   $('#btn-start').addEventListener('click', () => hostStartMatch());
   $('#btn-leave').addEventListener('click', () => leave());
@@ -466,7 +466,7 @@ function onEvent(ev) {
     if (ev.to) applyHit(ev);
   } else if (ev.type === 'k') onKill(ev);
   else if (ev.type === 'g') { const o = ENT.get(ev.from); if (!o || !o.mine) spawnNade(ev.from, new THREE.Vector3(...ev.p), new THREE.Vector3(...ev.v)); }
-  else if (ev.type === 'win') { if (G.isHost && G.net.meta.state === 'playing') G.net.setMeta({ state: 'ended', winner: ev.id, endedAt: G.net.now() }); }
+  else if (ev.type === 'win') { if (G.isHost && G.net.meta.state === 'playing' && winIsReal(ev.id)) G.net.setMeta({ state: 'ended', winner: ev.id, endedAt: G.net.now() }); }
 }
 function shotVisuals(ev, local) {
   const o = new THREE.Vector3(...ev.o), e = new THREE.Vector3(...ev.e);
@@ -494,7 +494,35 @@ function damage(v, dmg, fromId, w, hs) {
     }
   }
 }
-function applyHit(ev) { damage(ENT.get(ev.to), ev.dmg, ev.from, ev.w, ev.hs); }
+// Every hit is checked by the victim's own game before it counts: a real weapon, no more damage than that
+// weapon can do, within its range, and no faster than it can fire. Stops "one-shot everyone" cheats.
+const HIT_LOG = new Map();
+function applyHit(ev) {
+  const W = WEAPONS[ev.w], v = ENT.get(ev.to), sh = ENT.get(ev.from);
+  if (!W || W.hidden || !v || !v.mine || !sh || sh === v || !sh.alive || isTeammate(sh, v)) return;
+  let dmg = Number(ev.dmg);
+  if (!(dmg > 0)) return;
+  dmg = Math.min(dmg, Math.ceil(W.dmg * Math.max(W.hs || 1, 1.5) * (W.pellets || 1)));
+  if (sh.pos && v.pos && sh.pos.distanceTo(v.pos) > (W.melee ? 4.5 : (W.range || 120) * 1.4 + 6)) return;
+  if (matchMode() === 'arsenal' && ev.w !== 'knife') { const L = sh.level || 0; if (![L - 1, L, L + 1].some((i) => ARSENAL[Math.max(0, Math.min(i, ARSENAL.length - 1))] === ev.w)) return; }
+  const now = performance.now(), key = ev.from + '|' + ev.w;
+  const log = (HIT_LOG.get(key) || []).filter((t) => now - t < 1000);
+  const perSec = Math.max(2, Math.ceil(((W.rpm || 600) / 60) * 1.5));
+  if (log.length >= perSec) { HIT_LOG.set(key, log); return; }
+  log.push(now); HIT_LOG.set(key, log);
+  if (HIT_LOG.size > 400) HIT_LOG.clear();
+  damage(v, dmg, ev.from, ev.w, ev.hs ? 1 : 0);
+}
+/** A "match won" message only counts if the winner really met the win condition. */
+function winIsReal(id) {
+  const mode = matchMode();
+  if (String(id || '').startsWith('team:')) return mode === 'tdm' && teamScore(String(id).slice(5)) >= TEAM_LIMIT;
+  const w = ENT.get(id);
+  if (!w) return false;
+  if (mode === 'arsenal') return (w.level || 0) >= ARSENAL.length - 1;
+  if (mode === 'dm') return (w.kills || 0) >= FRAG_LIMIT;
+  return false;
+}
 function onKill(ev) {
   killFeed(ev.killer, ev.victim, ev.w, ev.hs);
   const v = ENT.get(ev.victim), k = ENT.get(ev.killer);

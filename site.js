@@ -468,6 +468,8 @@ function renderComingSoonRow() {
     <div class="coming-card"><span class="coming-ico" aria-hidden="true">🎨</span><div><strong>Arcade cosmetics</strong><span>Unlock themes with your player level</span></div></div>`;
 }
 
+function nkEsc(s) { return String(s == null ? '' : s).replace(/[&<>"'`]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c])); }
+
 async function fetchAndRenderHomeLb() {
   const root = document.getElementById('home-lb-root');
   if (!root) return;
@@ -678,9 +680,9 @@ function renderNavAccount() {
     return;
   }
 
-  const name = userData?.username || currentUser.displayName || currentUser.email?.split('@')[0] || 'Player';
-  const avatar = userData?.avatar || '😎';
-  const photo = currentUser.photoURL;
+  const name = nkEsc(userData?.username || currentUser.displayName || currentUser.email?.split('@')[0] || 'Player');
+  const avatar = nkEsc(userData?.avatar || '😎');
+  const photo = /^https:\/\//.test(currentUser.photoURL || '') ? nkEsc(currentUser.photoURL) : '';
   const avatarHtml = photo
     ? `<img src="${photo}" class="nav-avatar-img" referrerpolicy="no-referrer">`
     : `<div class="nav-avatar">${avatar}</div>`;
@@ -695,8 +697,8 @@ function renderNavAccount() {
         <div class="pd-header">
           ${photo ? `<img src="${photo}" class="pd-photo" referrerpolicy="no-referrer">` : `<div class="pd-avatar">${avatar}</div>`}
           <div class="pd-name">${name}</div>
-          <div class="pd-stat">${currentUser.email}</div>
-          <div class="pd-stat">${userData?.totalPlays || 0} games played</div>
+          <div class="pd-stat">${nkEsc(currentUser.email || '')}</div>
+          <div class="pd-stat">${Number(userData?.totalPlays) || 0} games played</div>
         </div>
         <button onclick="openEditProfile()">Edit Profile</button>
         <button class="pd-signout" onclick="signOut()">Sign Out</button>
@@ -855,7 +857,7 @@ function openEditProfile() {
   if (!overlay) return;
   overlay.classList.add('open');
 
-  const name = userData?.username || currentUser?.displayName || '';
+  const name = nkEsc(userData?.username || currentUser?.displayName || '');
   const currentAvatar = userData?.avatar || '😎';
 
   const modal = overlay.querySelector('.modal');
@@ -878,10 +880,10 @@ function pickAvatar(el) {
 }
 
 async function saveProfile() {
-  const name = document.getElementById('edit-name')?.value.trim().slice(0, 16);
+  const name = (document.getElementById('edit-name')?.value || '').replace(/[^A-Za-z0-9 _.\-]/g, '').trim().slice(0, 16);
   if (!name) return;
   const sel = document.querySelector('.modal-avatar.selected');
-  const avatar = sel ? sel.dataset.avatar : '😎';
+  const avatar = sel && AVATARS.includes(sel.dataset.avatar) ? sel.dataset.avatar : '😎';
 
   if (userData) {
     userData.username = name;
