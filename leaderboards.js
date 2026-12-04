@@ -27,18 +27,9 @@
   }
 
   async function fetchBoard(b) {
-    const db = window.__NK_FB_DB;
-    if (!db || typeof firebase === 'undefined' || !firebase.firestore) throw new Error('offline');
-    const snap = await db.collection(b.col).orderBy('score', 'desc').limit(200).get();
-    const best = new Map();
-    snap.docs.forEach((d) => {
-      const r = d.data();
-      const name = String(r.name || 'Player').trim().slice(0, 24) || 'Player';
-      const k = name.toLowerCase();
-      const sc = Math.floor(Number(r.score) || 0);
-      if (!best.has(k) || sc > best.get(k).score) best.set(k, { name, score: sc, text: String(r.text || '').slice(0, 40) });
-    });
-    return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 50);
+    if (!window.NKScores) throw new Error('offline');
+    const rows = await NKScores.board(String(b.col).replace(/_leaderboard$/, ''), 50);
+    return rows.map((r) => ({ name: String(r.name || 'Player').slice(0, 24), score: Math.floor(Number(r.score) || 0), text: String(r.text || '').slice(0, 40) }));
   }
 
   async function load() {
@@ -53,7 +44,7 @@
     try {
       rows = cache[b.gid] || (cache[b.gid] = await fetchBoard(b));
     } catch (e) {
-      panel.querySelector('.home-lb-loading').outerHTML = '<p class="home-lb-off">Leaderboards load when you’re online with Firebase. Every game still runs instantly.</p>';
+      panel.querySelector('.home-lb-loading').outerHTML = '<p class="home-lb-off">Leaderboards load when you’re online. Every game still runs instantly.</p>';
       return;
     }
     if (b.gid !== current) return;

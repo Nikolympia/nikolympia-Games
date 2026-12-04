@@ -11,12 +11,12 @@ const CFG = {
   CHEST_BASE_CHANCE: 0.018,
 };
 
+function nkEsc(s){return String(s==null?'':s).replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]))}
 // ──── ONLINE LEADERBOARD ────
 // LIVE HTTPS SITES: uses Firestore (firebase-config.js + rules — see firestore.rules.txt).
 // Dreamlo is HTTP-only; browsers block it on https:// — kept as fallback for local http:// testing.
-const DREAMLO_PRIVATE = 'LUsVfNWpLkaYChxvO3CDVQtvQeVLKZFECLm8ENVCecFA';
-const DREAMLO_PUBLIC  = '69c173f38f40bb2f60d17801';
-const DREAMLO_ENABLED = DREAMLO_PRIVATE !== 'YOUR_PRIVATE_KEY_HERE';
+const DREAMLO_ENABLED = false; // old Dreamlo board removed (scores go through the verified score server)
+const DREAMLO_PRIVATE = '', DREAMLO_PUBLIC = '';
 const DL_RAW='http://www.dreamlo.com/lb';
 const FS_LB_COLLECTION='void_survivors_leaderboard';
 const GLOBAL_LB_TOP=20;
@@ -26,7 +26,7 @@ const PROXIES=[
 ];
 function fsDb(){return typeof window!=='undefined'?window.__NK_FB_DB:null}
 function hasFirestoreLB(){return!!(fsDb()&&typeof firebase!=='undefined'&&firebase.firestore)}
-function hasOnlineLeaderboard(){return hasFirestoreLB()||DREAMLO_ENABLED}
+function hasOnlineLeaderboard(){return !!window.NKScores}
 function fetchWithTimeout(url,ms=8000){
   const ctrl=new AbortController();
   const tid=setTimeout(()=>ctrl.abort(),ms);
@@ -385,79 +385,20 @@ function setUsername(name){const s=loadSave();s.username=name.trim().slice(0,16)
 // ──── ONLINE LEADERBOARD ────
 let globalLB=[];
 let globalLBFetched=false;
-async function submitOnlineScore(name,score,seconds,text){
-  const safeName=name.replace(/[^a-zA-Z0-9_ -]/g,'').slice(0,16)||'Player';
-  const safeText=(text||'').slice(0,30);
-  const sc=Math.floor(Number(score)||0);
-  const sec=Math.floor(Number(seconds)||0);
-
-  if(hasFirestoreLB()){
-    try{
-      await fsDb().collection(FS_LB_COLLECTION).add({
-        name:safeName,
-        score:sc,
-        seconds:sec,
-        text:safeText,
-        createdAt:firebase.firestore.FieldValue.serverTimestamp()
-      });
-      console.log('Score saved to Firestore');
-      await fetchGlobalLB();
-      return;
-    }catch(e){console.warn('Firestore score submit failed:',e)}
-  }
-
-  if(!DREAMLO_ENABLED)return;
-  const path=`/${DREAMLO_PRIVATE}/add-json/${encodeURIComponent(safeName)}/${sc}/${sec}/${encodeURIComponent(safeText)}`;
-  try{
-    const r=await dlFetch(path);
-    if(r){
-      const data=await r.json();
-      console.log('Score submit OK:',data);
-      const entries=data?.dreamlo?.leaderboard?.entry;
-      if(entries){
-        const arr=Array.isArray(entries)?entries:[entries];
-        globalLB=arr.map(e=>({name:e.name,score:parseInt(e.score)||0,time:parseInt(e.seconds)||0,text:e.text||'',date:e.date||''}));
-        globalLB.sort((a,b)=>b.score-a.score);
-        globalLB=globalLB.slice(0,GLOBAL_LB_TOP);
-        globalLBFetched=true;
-      }
-    }else{console.warn('Score submit: no response from any proxy')}
-  }catch(e){console.warn('Score submit failed:',e)}
+async function submitOnlineScore(name,score,seconds,text,opts){
+  if(!window.NKScores)return null;
+  const r=await NKScores.submit('void_survivors',{score,seconds,text:(text||'').slice(0,30),name:String(name||'Player')},opts);
+  if(!r.ok&&r.error!=='already counted')console.warn('Score not posted:',r.error);
+  await fetchGlobalLB();
+  return r;
 }
 async function fetchGlobalLB(){
-  if(hasFirestoreLB()){
-    try{
-      const snap=await fsDb().collection(FS_LB_COLLECTION).orderBy('score','desc').limit(GLOBAL_LB_TOP).get();
-      globalLBFetched=true;
-      globalLB=snap.docs.map(d=>{
-        const x=d.data();
-        let dateStr='';
-        try{if(x.createdAt&&x.createdAt.toDate)dateStr=x.createdAt.toDate().toLocaleString()}catch{}
-        return{name:String(x.name||'Player').slice(0,24),score:parseInt(x.score,10)||0,time:parseInt(x.seconds,10)||0,text:String(x.text||'').slice(0,40),date:dateStr};
-      });
-      return globalLB;
-    }catch(e){
-      console.warn('Firestore leaderboard fetch failed:',e);
-      globalLBFetched=true;
-      globalLB=[];
-      return globalLB;
-    }
-  }
-
-  if(!DREAMLO_ENABLED){globalLBFetched=true;return[]}
   try{
-    const res=await dlFetch(`/${DREAMLO_PUBLIC}/json`);
-    if(!res){globalLBFetched=true;return[]}
-    const data=await res.json();
-    globalLBFetched=true;
-    const entries=data?.dreamlo?.leaderboard?.entry;
-    if(!entries){globalLB=[];return[]}
-    const arr=Array.isArray(entries)?entries:[entries];
-    globalLB=arr.map(e=>({name:e.name,score:parseInt(e.score)||0,time:parseInt(e.seconds)||0,text:e.text||'',date:e.date||''}));
-    globalLB.sort((a,b)=>b.score-a.score);
-    globalLB=globalLB.slice(0,GLOBAL_LB_TOP);
-    return globalLB;
-  }catch(e){console.warn('Leaderboard fetch failed:',e);globalLBFetched=true;return[]}
+    const rows=await NKScores.board('void_survivors',GLOBAL_LB_TOP);
+    globalLB=rows.map(x=>({name:String(x.name||'Player').slice(0,24),score:parseInt(x.score,10)||0,time:parseInt(x.seconds,10)||0,text:String(x.text||'').slice(0,40),date:x.at?new Date(x.at).toLocaleString():''}));
+  }catch(e){console.warn('Leaderboard fetch failed:',e);globalLB=[]}
+  globalLBFetched=true;
+  return globalLB;
 }
 function renderGlobalLB(containerId,highlightName){
   const el=document.getElementById(containerId);if(!el)return;
@@ -473,8 +414,8 @@ function renderGlobalLB(containerId,highlightName){
     const isYou=highlightName&&r.name===highlightName;
     const medal=i===0?'lb-gold':i===1?'lb-silver':i===2?'lb-bronze':'';
     html+=`<div class="lb-row ${medal} ${isYou?'lb-you lb-new':''}">
-      <span class="lb-rank">${i+1}</span><span class="lb-name">${r.name}${isYou?' ← YOU':''}</span>
-      <span class="lb-time">${fmtTime(r.time)}</span><span class="lb-kills">${r.score}</span></div>`;
+      <span class="lb-rank">${i+1}</span><span class="lb-name">${nkEsc(r.name)}${isYou?' ← YOU':''}</span>
+      <span class="lb-time">${fmtTime(r.time)}</span><span class="lb-kills">${Number(r.score)||0}</span></div>`;
   });
   html+='</div>';el.innerHTML=html;
 }
@@ -1256,7 +1197,7 @@ function quitSaveRun(why){
   const sc=getRunScore(); if(sc<=0)return null;
   quitSaved=true;
   const sv=loadSave(); if(gtime>sv.maxTime){sv.maxTime=gtime;saveSave(sv)}
-  return submitOnlineScore(getUsername(),sc,Math.floor(gtime),`Lv${player.level} ${kills}kills quit`);
+  return submitOnlineScore(getUsername(),sc,Math.floor(gtime),`Lv${player.level} ${kills}kills quit`,{keepalive:true});
 }
 nkWireQuitSave(quitSaveRun,'#back-to-hub');
 function hideAll(){
@@ -1301,7 +1242,7 @@ function showGlobalLBScreen(){
 function startGame(charId){
   const nameVal=document.getElementById('username-input').value;
   setUsername(nameVal||'Player');
-  hideAll();initAudio();initGame(charId);gamePaused=false;quitSaved=false;state='playing';lastTs=0;startMusic();syncPauseUi();
+  hideAll();initAudio();initGame(charId);gamePaused=false;quitSaved=false;if(window.NKScores)NKScores.startRun('void_survivors');state='playing';lastTs=0;startMusic();syncPauseUi();
 }
 
 // ──── RENDER ────

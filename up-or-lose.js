@@ -20,7 +20,7 @@
   }
   /** Same idea as Void Survivors (game.js): global board needs Firestore + firebase-config.js on your host. */
   function hasOnlineLeaderboard() {
-    return hasFirestoreLB();
+    return !!window.NKScores;
   }
 
   function fmtTime(t) {
@@ -204,62 +204,25 @@
     });
   }
 
-  async function submitOnline(name, score, seconds, text) {
-    const safeName = name.replace(/[^a-zA-Z0-9_ -]/g, '').slice(0, 16) || 'Player';
-    const safeText = String(text || '').slice(0, 30);
-    const sc = Math.floor(Number(score) || 0);
-    const sec = Math.floor(Number(seconds) || 0);
-
-    if (hasFirestoreLB()) {
-      try {
-        await fsDb().collection(FS_COLLECTION).add({
-          name: safeName,
-          score: sc,
-          seconds: sec,
-          text: safeText,
-          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-        });
-        console.log('[UpOrLose] Score saved to Firestore');
-        await fetchGlobalLB();
-      } catch (e) {
-        console.warn('[UpOrLose] Firestore score submit failed:', e);
-      }
-    }
+  function nkEsc(s){return String(s==null?'':s).replace(/[&<>"'`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','`':'&#96;'}[c]))}
+  async function submitOnline(name, score, seconds, text, opts) {
+    if (!window.NKScores) return null;
+    const r = await NKScores.submit('up_or_lose', { score, seconds, text: String(text || '').slice(0, 30), name: String(name || 'Player') }, opts);
+    if (!r.ok && r.error !== 'already counted') console.warn('[UpOrLose] score not posted:', r.error);
+    await fetchGlobalLB();
+    return r;
   }
 
   async function fetchGlobalLB() {
     globalLBError = '';
-    if (hasFirestoreLB()) {
-      const col = fsDb().collection(FS_COLLECTION).orderBy('score', 'desc').limit(LB_FETCH_CAP);
-      let snap = null;
-      try {
-        snap = await col.get({ source: 'server' });
-      } catch (e1) {
-        try {
-          snap = await col.get();
-        } catch (e2) {
-          console.warn('[UpOrLose] Firestore leaderboard fetch failed:', e2);
-          globalLBFetched = true;
-          globalLB = [];
-          globalLBError = String(e2.message || e2 || 'fetch failed');
-          return globalLB;
-        }
-      }
-      try {
-        const rows = snap.docs.map(mapDocToRow);
-        globalLBFetched = true;
-        globalLB = mergeBestPerPlayer(rows).slice(0, LB_LIMIT);
-        return globalLB;
-      } catch (e) {
-        console.warn('[UpOrLose] Leaderboard parse failed:', e);
-        globalLBFetched = true;
-        globalLB = [];
-        globalLBError = String(e.message || e || 'parse failed');
-        return globalLB;
-      }
+    try {
+      const rows = await NKScores.board('up_or_lose', LB_LIMIT);
+      globalLB = rows.map((x) => ({ name: String(x.name || 'Player').slice(0, 24), score: Math.floor(Number(x.score) || 0), time: Math.floor(Number(x.seconds) || 0) }));
+    } catch (e) {
+      globalLB = [];
+      globalLBError = String((e && e.message) || 'fetch failed');
     }
     globalLBFetched = true;
-    globalLB = [];
     return globalLB;
   }
 
@@ -1166,7 +1129,7 @@
     quitSaved = true;
     const s = loadSave();
     if (heightPx > s.best) { s.best = heightPx; saveSave(s, { immediateCloud: true }); }
-    return submitOnline(s.username || 'Player', heightPx, Math.floor(runTime), 'ALT quit');
+    return submitOnline(s.username || 'Player', heightPx, Math.floor(runTime), 'ALT quit', { keepalive: true });
   }
   (() => {
     const hub = document.querySelector('.uol-hub');
@@ -1270,12 +1233,12 @@
         '"><span>' +
         (i + 1) +
         '</span><span>' +
-        r.name +
+        nkEsc(r.name) +
         (isYou ? ' ← you' : '') +
         '</span><span>' +
         fmtTime(r.time) +
         '</span><span>' +
-        r.score +
+        (Number(r.score) || 0) +
         '</span></div>';
     });
     el.innerHTML = h;
@@ -1299,7 +1262,7 @@
     document.getElementById('uol-hud-best').textContent = String(s.best);
     seedWorld();
     show('game');
-    running = true; quitSaved = false;
+    running = true; quitSaved = false; if (window.NKScores) NKScores.startRun('up_or_lose');
     lastTs = performance.now();
     requestAnimationFrame(gameLoop);
   };
@@ -1313,7 +1276,7 @@
     document.getElementById('uol-hud-best').textContent = String(s.best);
     seedWorld();
     show('game');
-    running = true; quitSaved = false;
+    running = true; quitSaved = false; if (window.NKScores) NKScores.startRun('up_or_lose');
     lastTs = performance.now();
     requestAnimationFrame(gameLoop);
   };

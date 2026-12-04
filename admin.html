@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Nikolympia · Leaderboard admin</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; background: #0d0b14; color: #e8e6f0; margin: 0; padding: 24px; }
+  h1 { font-size: 20px; margin: 0 0 16px; }
+  input, select, button { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid #3a3550; background: #17141f; color: inherit; }
+  button { background: #2b2640; cursor: pointer; } button.danger { background: #5a1f2b; border-color: #7a2a3a; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+  td, th { padding: 6px 8px; border-bottom: 1px solid #2a2638; text-align: left; }
+  #msg { min-height: 1.5em; color: #9ee6c8; }
+</style>
+</head>
+<body>
+<h1>Leaderboard admin</h1>
+<div class="row"><input id="key" type="password" placeholder="Admin key" size="40" autocomplete="off"><button id="load">Load all boards</button></div>
+<div class="row"><input id="filter" placeholder="Filter by name or game"></div>
+<div id="msg"></div>
+<table><thead><tr><th>Game</th><th>Name</th><th>Score</th><th>Time</th><th>Note</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+<script>
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let data = [];
+  try { $('#key').value = sessionStorage.getItem('nk_admin') || ''; } catch (_) {}
+  async function api(body) {
+    const key = $('#key').value.trim();
+    try { sessionStorage.setItem('nk_admin', key); } catch (_) {}
+    const r = await fetch('/api/admin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, ...body }) });
+    return r.json();
+  }
+  function render() {
+    const f = $('#filter').value.trim().toLowerCase();
+    $('#rows').innerHTML = data.filter((r) => !f || r.name.toLowerCase().includes(f) || r.game.includes(f)).map((r, i) =>
+      `<tr><td>${esc(r.game)}</td><td>${esc(r.name)}</td><td>${Number(r.score).toLocaleString()}</td><td>${Math.round(r.seconds / 60)} min</td><td>${esc(r.text)}</td>
+       <td><button data-del="${i}">Delete</button> <button class="danger" data-ban="${i}">Ban name</button></td></tr>`).join('');
+  }
+  async function load() {
+    const d = await api({ action: 'list' });
+    if (!d.ok) { $('#msg').textContent = d.error === 'forbidden' ? 'Wrong key.' : 'Error: ' + d.error; return; }
+    data = d.rows; render();
+    $('#msg').textContent = data.length + ' entries' + (d.bans.length ? ' · banned: ' + d.bans.map((b) => b.nkey).join(', ') : '');
+  }
+  $('#load').onclick = load;
+  $('#filter').oninput = render;
+  $('#rows').onclick = async (e) => {
+    const del = e.target.dataset.del, ban = e.target.dataset.ban;
+    if (del != null) { const r = data[del]; await api({ action: 'delete', game: r.game, name: r.name }); $('#msg').textContent = 'Deleted ' + r.name + ' from ' + r.game; load(); }
+    if (ban != null) { const r = data[ban]; if (!confirm('Ban "' + r.name + '" from every board?')) return; await api({ action: 'ban', name: r.name }); $('#msg').textContent = 'Banned ' + r.name; load(); }
+  };
+</script>
+</body>
+</html>

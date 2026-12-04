@@ -2282,7 +2282,7 @@
   // auto-upload your rating when you leave (Hub arrow, closing or hiding the tab) if it beats your last upload
   function autoSubmitAsc() {
     try {
-      if (!hasFirestoreLB() || computeProtocolRating() <= (state.lbBestScore || 0)) return null;
+      if (!window.NKScores || computeProtocolRating() <= (state.lbBestScore || 0)) return null;
       return submitAscScore();
     } catch (_) { return null; }
   }
@@ -2366,36 +2366,15 @@
 
   async function fetchAscLeaderboard() {
     globalAscLBErr = '';
-    if (!hasFirestoreLB()) {
-      globalAscLBFetched = true;
-      globalAscLB = [];
-      return globalAscLB;
-    }
-    const col = fsDb().collection(FS_LB_COLLECTION).orderBy('score', 'desc').limit(LB_FETCH_CAP);
-    let snap = null;
     try {
-      snap = await col.get({ source: 'server' });
-    } catch (e1) {
-      try {
-        snap = await col.get();
-      } catch (e2) {
-        globalAscLBFetched = true;
-        globalAscLB = [];
-        globalAscLBErr = String(e2.message || e2 || 'fetch failed');
-        return globalAscLB;
-      }
-    }
-    try {
-      const rows = snap.docs.map(mapAscDoc);
-      globalAscLBFetched = true;
-      globalAscLB = mergeBestAsc(rows).slice(0, LB_LIMIT);
-      return globalAscLB;
+      const rows = await NKScores.board('ascension', LB_LIMIT);
+      globalAscLB = rows.map((x) => ({ name: String(x.name || 'Operator').slice(0, 24), score: Math.floor(Number(x.score) || 0), time: Math.floor(Number(x.seconds) || 0), text: String(x.text || '').slice(0, 40) }));
     } catch (e) {
-      globalAscLBFetched = true;
       globalAscLB = [];
-      globalAscLBErr = String(e.message || e || 'parse failed');
-      return globalAscLB;
+      globalAscLBErr = String((e && e.message) || 'fetch failed');
     }
+    globalAscLBFetched = true;
+    return globalAscLB;
   }
 
   function escapeHtmlLb(s) {
@@ -2415,7 +2394,7 @@
   }
 
   async function submitAscScore() {
-    if (!hasFirestoreLB()) {
+    if (!window.NKScores) {
       if (el.lbStatus) {
         el.lbStatus.textContent =
           'Firebase not loaded. Use the live site with firebase-config.js, or see firestore.rules.txt.';
@@ -2438,29 +2417,25 @@
     const sec = Math.min(9999999, Math.floor(state.totalPlaySeconds || 0));
     const p = state.phaseMax;
     const text = ('Ph' + p + ' TE ' + fmtNum(state.totalEnergyEarned)).slice(0, 40);
-    try {
-      await fsDb().collection(FS_LB_COLLECTION).add({
-        name: safeName,
-        score: rating,
-        seconds: sec,
-        text: text,
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-      });
+    let r = await NKScores.submit('ascension', { score: rating, seconds: sec, text, name: safeName });
+    if (!r.ok && r.error === 'ticket expired') { NKScores.startRun('ascension'); r = await NKScores.submit('ascension', { score: rating, seconds: sec, text, name: safeName }); }
+    if (r.ok) {
       state.lbBestScore = rating;
       save();
-      if (el.lbStatus) el.lbStatus.textContent = 'Uploaded rating ' + rating + '.';
+      if (el.lbStatus) el.lbStatus.textContent = 'Uploaded rating ' + rating + ' (#' + r.rank + ').';
       toast('Leaderboard updated');
       await fetchAscLeaderboard();
       renderAscLeaderboard();
-    } catch (e) {
-      console.warn('[Ascension] Leaderboard submit failed', e);
-      if (el.lbStatus) el.lbStatus.textContent = 'Submit failed: ' + String(e.message || e);
+    } else if (el.lbStatus) {
+      el.lbStatus.textContent = r.error === 'rejected' ? 'The server could not verify this rating yet — keep playing and try again later.'
+        : r.error === 'already counted' ? 'Already uploaded.' : 'Submit failed (offline?).';
     }
+    return r;
   }
 
   function renderAscLeaderboard() {
     if (!el.lbTable) return;
-    if (!hasFirestoreLB()) {
+    if (!window.NKScores) {
       el.lbTable.innerHTML =
         '<p class="asc-lb-off">Connect Firebase on your host (same as Void Survivors). Rules: <code>ascension_leaderboard</code> in <code>firestore.rules.txt</code>.</p>';
       return;
@@ -2543,6 +2518,7 @@
 
   // ═══ INIT ════════════════════════════════════════════════
   load();
+  if (window.NKScores) NKScores.startRun('ascension');
   const offSec = applyOffline();
   el.statOffline.textContent =
     offSec > 60 ? 'Offline: ~' + Math.floor(offSec / 60) + 'm accrued' : '';

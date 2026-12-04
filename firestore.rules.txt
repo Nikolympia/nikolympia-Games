@@ -1,138 +1,46 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// FIRESTORE RULES — add these to Firebase Console → Firestore → Rules → Publish
+// FIRESTORE RULES — Firebase Console → Firestore Database → Rules → paste → Publish
 // ═══════════════════════════════════════════════════════════════════════════
 //
-// If you already have rules, ADD the `match` blocks below inside
-// `match /databases/{database}/documents { ... }` — do not delete your /users rules.
+// Leaderboards now live on the Nikolympia score server (Cloudflare Worker, /api/*), which checks
+// every score before it is accepted. Browsers may no longer write to the old leaderboard collections
+// at all — that is what stops anyone typing a fake score into the browser console.
 //
-// ASCENSION PROTOCOL leaderboard (copy-paste checklist):
-//   1. Paste the `ascension_leaderboard` block from this file into Rules → Publish.
-//   2. No extra Firestore index needed (single-field orderBy score on that collection).
-//   3. Host ascension.html over HTTPS with firebase-config.js (same as index / game.html).
-//   4. Collection is created automatically on first player upload; fields: name, score,
-//      seconds, text, createdAt (serverTimestamp).
-//
-// ARCADE UPDATE (8 new games in /games/): the `{board}` block below covers all
-// eight new leaderboards. Paste the whole file into Rules → Publish once.
-//
+// Accounts and cloud saves stay here: each signed-in player can only read and write their own data.
+// Anything not listed below is denied.
 // ═══════════════════════════════════════════════════════════════════════════
 
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Global leaderboard (Void Survivors) — HTTPS site, no login required to submit
-    match /void_survivors_leaderboard/{entryId} {
-      allow read: if true;
-      allow create: if request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 24
-        && request.resource.data.score is int
-        && request.resource.data.score >= 0
-        && request.resource.data.score < 2000000000
-        && request.resource.data.seconds is int
-        && request.resource.data.seconds >= 0
-        && request.resource.data.seconds < 10000000
-        && request.resource.data.text is string
-        && request.resource.data.text.size() <= 40;
-      allow update, delete: if false;
-    }
-
-    // Ascension Protocol — protocol rating (int), seconds = play time, text = short note
-    match /ascension_leaderboard/{entryId} {
-      allow read: if true;
-      allow create: if request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 24
-        && request.resource.data.score is int
-        && request.resource.data.score >= 0
-        && request.resource.data.score < 2000000000
-        && request.resource.data.seconds is int
-        && request.resource.data.seconds >= 0
-        && request.resource.data.seconds < 10000000
-        && request.resource.data.text is string
-        && request.resource.data.text.size() <= 40;
-      allow update, delete: if false;
-    }
-
-    // Up or Lose — height (px) as score, same shape as Void Survivors
-    match /up_or_lose_leaderboard/{entryId} {
-      allow read: if true;
-      allow create: if request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 24
-        && request.resource.data.score is int
-        && request.resource.data.score >= 0
-        && request.resource.data.score < 2000000000
-        && request.resource.data.seconds is int
-        && request.resource.data.seconds >= 0
-        && request.resource.data.seconds < 10000000
-        && request.resource.data.text is string
-        && request.resource.data.text.size() <= 40;
-      allow update, delete: if false;
-    }
-
-    // Survival Danmaku — score = survival time in centiseconds (floor(seconds*100))
-    match /danmaku_survival_leaderboard/{entryId} {
-      allow read: if true;
-      allow create: if request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 24
-        && request.resource.data.score is int
-        && request.resource.data.score >= 0
-        && request.resource.data.score < 2000000000
-        && request.resource.data.seconds is int
-        && request.resource.data.seconds >= 0
-        && request.resource.data.seconds < 10000000
-        && request.resource.data.text is string
-        && request.resource.data.text.size() <= 40;
-      allow update, delete: if false;
-    }
-
-    // ── Arcade games (games/*/) — one collection per game, same entry shape ──
-    // name ≤ 24 chars, score int, seconds int, text ≤ 40 chars, createdAt timestamp.
+    // Old leaderboards: read-only history (the score server imports from them once). Nobody can write.
     match /{board}/{entryId} {
       allow read: if board in [
-        'neon_serpent_leaderboard', 'stack_storm_leaderboard', 'shatter_break_leaderboard',
-        'astro_rampage_leaderboard', 'pulse_runner_leaderboard', 'fusion_2048_leaderboard',
-        'last_bastion_leaderboard', 'crypt_delver_leaderboard', 'strike_leaderboard'
+        'void_survivors_leaderboard', 'ascension_leaderboard', 'up_or_lose_leaderboard',
+        'danmaku_survival_leaderboard', 'neon_serpent_leaderboard', 'stack_storm_leaderboard',
+        'shatter_break_leaderboard', 'astro_rampage_leaderboard', 'pulse_runner_leaderboard',
+        'fusion_2048_leaderboard', 'last_bastion_leaderboard', 'crypt_delver_leaderboard',
+        'strike_leaderboard'
       ];
-      allow create: if board in [
-          'neon_serpent_leaderboard', 'stack_storm_leaderboard', 'shatter_break_leaderboard',
-          'astro_rampage_leaderboard', 'pulse_runner_leaderboard', 'fusion_2048_leaderboard',
-          'last_bastion_leaderboard', 'crypt_delver_leaderboard', 'strike_leaderboard'
-        ]
-        && request.resource.data.keys().hasOnly(['name', 'score', 'seconds', 'text', 'createdAt'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 24
-        && request.resource.data.score is int
-        && request.resource.data.score >= 0
-        && request.resource.data.score < 2000000000
-        && request.resource.data.seconds is int
-        && request.resource.data.seconds >= 0
-        && request.resource.data.seconds < 10000000
-        && request.resource.data.text is string
-        && request.resource.data.text.size() <= 40
-        && request.resource.data.createdAt == request.time;
-      allow update, delete: if false;
+      allow write: if false;
     }
 
-    // Hub accounts (Nikolympia site) — keep if you use Sign In on the hub
+    // Hub account profile: only its owner, and the document must stay small.
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.size() <= 60;
+      allow delete: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Per-game cloud saves: users/{uid}/games/{gameId}
-    // gameId allowlist keeps writes predictable; expand when you add games.
+    // Per-game cloud saves: users/{uid}/games/{gameId} — only the owner, only known games.
     match /users/{userId}/games/{gameId} {
-      allow read, write: if request.auth != null
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
         && request.auth.uid == userId
-        && gameId in [
-          'void_survivors',
-          'up_or_lose',
-          'ascension_protocol',
-        ];
+        && gameId in ['void_survivors', 'up_or_lose', 'ascension_protocol']
+        && request.resource.data.size() <= 40;
     }
   }
 }

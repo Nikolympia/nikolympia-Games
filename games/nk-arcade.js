@@ -546,25 +546,14 @@
       }));
     }
 
-    // ── Leaderboard ──
+    // ── Leaderboard (served and verified by the Nikolympia score server, /api) ──
+    const GID = String(cfg.collection || id).replace(/_leaderboard$/, '');
+    const NKS = () => global.NKScores;
     async function fetchLb() {
       const el = $('#nk-lb');
-      const db = fsDb();
-      if (!db) {
-        el.innerHTML = '<p class="nk-dim">Global leaderboard is offline (Firebase not loaded). Your best still saves on this device.</p>';
-        return [];
-      }
+      if (!NKS()) { el.innerHTML = '<p class="nk-dim">Global leaderboard is offline. Your best still saves on this device.</p>'; return []; }
       try {
-        const snap = await db.collection(cfg.collection).orderBy('score', 'desc').limit(120).get();
-        const best = new Map();
-        snap.docs.forEach((d) => {
-          const r = d.data();
-          const nm = sanitizeName(r.name) || 'Player';
-          const k = nm.toLowerCase();
-          const sc = Math.floor(Number(r.score) || 0);
-          if (!best.has(k) || sc > best.get(k).score) best.set(k, { name: nm, score: sc, text: String(r.text || '').slice(0, 40), seconds: r.seconds | 0 });
-        });
-        const rows = [...best.values()].sort((a, b) => b.score - a.score).slice(0, 25);
+        const rows = (await NKS().board(GID, 25)).map((r) => ({ name: String(r.name || 'Player'), score: Math.floor(Number(r.score) || 0), text: String(r.text || '').slice(0, 40), seconds: r.seconds | 0 }));
         A.lbRows = rows;
         renderLb();
         return rows;
@@ -585,34 +574,24 @@
     }
     async function submitScore(score, seconds, text) {
       const el = $('#nk-submit');
-      const db = fsDb();
       const name = getPlayerName() || 'Player';
-      const prevSub = Number(lsGet(subKey, 0)) || 0;
       score = Math.max(0, Math.min(1999999999, Math.floor(score)));
       if (score <= 0) { el.textContent = ''; return; }
-      if (!db) { el.innerHTML = '<span class="nk-dim">Offline — global board unavailable. Best saved locally.</span>'; return; }
-      if (score <= prevSub) {
-        el.innerHTML = `<span class="nk-dim">Your board score: ${esc(unit(prevSub))}. Beat it to climb.</span>`;
-        estimateRank(score);
-        return;
-      }
+      if (!NKS()) { el.innerHTML = '<span class="nk-dim">Offline — global board unavailable. Best saved locally.</span>'; return; }
       el.textContent = 'Posting to the global leaderboard…';
-      try {
-        await db.collection(cfg.collection).add({
-          name, score,
-          seconds: Math.max(0, Math.min(9999999, Math.floor(seconds || 0))),
-          text: String(text || '').slice(0, 40),
-          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-        });
-        lsSet(subKey, score);
-        const rows = await fetchLb();
-        const idx = rows.findIndex((r) => r.name.toLowerCase() === name.toLowerCase() && r.score === score);
-        if (idx >= 0) {
-          el.innerHTML = `&#127942; Posted as <b>${esc(name)}</b> — you're <b>#${idx + 1}</b> worldwide!`;
-          if (idx === 0) A.toast('&#128081; You are #1 in the world!', 'nk-toast-lv');
-        } else el.innerHTML = `Posted as <b>${esc(name)}</b>. Keep climbing — top 25 is shown in the menu.`;
-      } catch (e) {
-        console.warn('[NKArcade] submit failed', e);
+      const r = await NKS().submit(GID, { score, seconds, text, name });
+      if (r.ok) {
+        lsSet(subKey, r.best);
+        await fetchLb();
+        if (r.improved) {
+          el.innerHTML = `&#127942; Posted as <b>${esc(r.name)}</b> — you're <b>#${r.rank}</b> worldwide!`;
+          if (r.rank === 1) A.toast('&#128081; You are #1 in the world!', 'nk-toast-lv');
+        } else el.innerHTML = `<span class="nk-dim">Your board score: ${esc(unit(r.best))} (#${r.rank}). Beat it to climb.</span>`;
+      } else if (r.error === 'already counted') {
+        el.innerHTML = '<span class="nk-dim">This run is already on the board.</span>';
+      } else if (r.error === 'rejected' || r.error === 'invalid ticket' || r.error === 'ticket expired') {
+        el.innerHTML = '<span class="nk-dim">This score could not be verified by the server, so it was not posted.</span>';
+      } else {
         el.innerHTML = '<span class="nk-dim">Couldn’t post the score (offline or blocked). Best saved locally.</span>';
       }
     }
@@ -661,6 +640,7 @@
       if (!A.ready3d) { A.pendingStart = true; return; }
       if (A.state === 'playing' || A.state === 'paused') A.quitSave('restart');
       quitSavedAt = -1;
+      if (global.NKScores) global.NKScores.startRun(GID);
       const nm = sanitizeName($('#nk-name').value);
       if (nm) lsSet('nk_player_name', nm);
       audio();
@@ -701,16 +681,10 @@
       if (score > A.getBest()) lsSet(bestKey, score);
       const p = getProfile(), g = p.games[id] || { plays: 0, best: 0, seconds: 0 };
       g.best = Math.max(g.best || 0, score); g.last = Date.now(); p.games[id] = g; lsSet('nk_profile', p);
-      const db = fsDb(), prevSub = Number(lsGet(subKey, 0)) || 0;
-      if (!db || score <= prevSub) return Promise.resolve(false);
-      lsSet(subKey, score);
-      const write = db.collection(cfg.collection).add({
-        name: getPlayerName() || 'Player', score: Math.min(1999999999, score),
-        seconds: Math.max(0, Math.min(9999999, Math.floor(seconds))),
-        text: String(o.text || ('Quit · ' + (why || 'left'))).slice(0, 40),
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-      }).then(() => { A.toast(`&#127942; Score ${esc(unit(score))} saved to the leaderboard`); return true; })
-        .catch((e) => { console.warn('[NKArcade] quit save failed', e); lsSet(subKey, prevSub); return false; });
+      if (!NKS()) return Promise.resolve(false);
+      const write = NKS().submit(GID, { score, seconds, name: getPlayerName() || 'Player', text: String(o.text || ('Quit · ' + (why || 'left'))).slice(0, 40) }, { keepalive: why === 'left' || why === 'hub' })
+        .then((r) => { if (r.ok && r.improved) { lsSet(subKey, r.best); A.toast(`&#127942; Score ${esc(unit(score))} saved to the leaderboard`); } return !!r.ok; })
+        .catch(() => false);
       return Promise.race([write, new Promise((r) => setTimeout(() => r(false), 1800))]);
     };
 

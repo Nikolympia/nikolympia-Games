@@ -218,61 +218,27 @@
 
   async function fetchGlobalLb() {
     if (!menuLbBody) return;
-    if (!hasFirestore()) {
-      menuLbBody.innerHTML =
-        '<p class="menu-lb-off">Firebase not loaded — open from your hosted site with <code>firebase-config.js</code>.</p>';
-      return;
-    }
+    if (!window.NKScores) { menuLbBody.innerHTML = '<p class="menu-lb-off">Global board offline.</p>'; return; }
     menuLbBody.textContent = 'Loading…';
     try {
-      const col = fsDb().collection(FS_COLLECTION).orderBy('score', 'desc').limit(LB_FETCH_CAP);
-      let snap;
-      try {
-        snap = await col.get({ source: 'server' });
-      } catch (_) {
-        snap = await col.get();
-      }
-      const rows = snap.docs.map((d) => {
-        const x = d.data();
-        return {
-          name: String(x.name || 'Player').slice(0, 24),
-          score: Math.floor(Number(x.score) || 0),
-        };
-      });
-      const merged = mergeBestPerPlayer(rows).slice(0, LB_SHOW);
-      if (!merged.length) {
-        menuLbBody.innerHTML = '<p>No scores yet — be first on the board.</p>';
-        return;
-      }
-      menuLbBody.innerHTML = merged.map((r, i) => formatLbRow(i, r.name, r.score)).join('');
+      const rows = (await NKScores.board('danmaku_survival', LB_SHOW)).map((x) => ({ name: String(x.name || 'Player').slice(0, 24), score: Math.floor(Number(x.score) || 0) }));
+      if (!rows.length) { menuLbBody.innerHTML = '<p>No scores yet — be first on the board.</p>'; return; }
+      menuLbBody.innerHTML = rows.map((r, i) => formatLbRow(i, r.name, r.score)).join('');
     } catch (e) {
-      menuLbBody.innerHTML =
-        '<p class="menu-lb-off">Could not load board. Check Firestore rules for <code>' +
-        FS_COLLECTION +
-        '</code>.</p>';
+      menuLbBody.innerHTML = '<p class="menu-lb-off">Could not load the board. Check your connection.</p>';
     }
   }
 
-  async function submitGlobalScore(secondsFloat, grazePts) {
-    if (!hasFirestore() || secondsFloat < 0.35) return;
+  async function submitGlobalScore(secondsFloat, grazePts, opts) {
+    if (!window.NKScores || secondsFloat < 0.35) return;
     const centis = Math.min(1999999999, Math.max(0, Math.floor(secondsFloat * 100)));
-    const secInt = Math.min(9999999, Math.max(0, Math.floor(secondsFloat)));
-    const safeName = getPlayerName().replace(/[^a-zA-Z0-9_ -]/g, '').slice(0, 24) || 'Player';
-    const text = ('G' + Math.floor(grazePts || 0)).slice(0, 40);
     if (elLbStatus) elLbStatus.textContent = 'Uploading score…';
-    try {
-      await fsDb().collection(FS_COLLECTION).add({
-        name: safeName,
-        score: centis,
-        seconds: secInt,
-        text,
-        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-      });
-      if (elLbStatus) elLbStatus.textContent = 'Score posted to global board.';
-    } catch (e) {
-      if (elLbStatus) elLbStatus.textContent = 'Could not upload — check rules / connection.';
-    }
+    const r = await NKScores.submit('danmaku_survival', { score: centis, seconds: Math.floor(secondsFloat), text: 'G' + Math.floor(grazePts || 0), name: getPlayerName() }, opts);
+    if (elLbStatus) elLbStatus.textContent = r.ok ? (r.improved ? 'Score posted — #' + r.rank + ' worldwide.' : 'Your best on the board: ' + (r.best / 100).toFixed(2) + ' s (#' + r.rank + ').')
+      : r.error === 'already counted' ? 'This run is already on the board.'
+      : r.error === 'rejected' ? 'Score could not be verified by the server.' : 'Could not upload — check your connection.';
   }
+
 
   function syncPauseUi() {
     if (!btnPause) return;
@@ -777,7 +743,7 @@
     if (quitSaved || !(phase === 'playing' || phase === 'paused') || survivalTime < 0.35) return null;
     quitSaved = true;
     if (survivalTime > bestTime) { bestTime = survivalTime; try { localStorage.setItem(CONFIG.STORAGE_KEY, String(bestTime)); } catch (_) {} }
-    return submitGlobalScore(survivalTime, grazeTotal);
+    return submitGlobalScore(survivalTime, grazeTotal, { keepalive: true });
   }
   nkWireQuitSave(quitSaveRun, '#back-to-hub');
 
@@ -817,6 +783,7 @@
     player.vy = 0;
     resetPat();
     quitSaved = false;
+    if (window.NKScores) NKScores.startRun('danmaku_survival');
     phase = 'playing';
     menuOverlay.classList.add('hidden');
     overlay.classList.add('hidden');

@@ -227,14 +227,11 @@ function renderStats() {
   $('#stats-body').innerHTML = rows.map(([k, v]) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`).join('');
 }
 async function loadLeaderboard() {
-  const el = $('#menu-lb'), db = window.__NK_FB_DB;
-  if (!db || typeof firebase === 'undefined') { el.innerHTML = '<p class="dim">Leaderboard offline.</p>'; return; }
+  const el = $('#menu-lb');
+  if (!window.NKScores) { el.innerHTML = '<p class="dim">Leaderboard offline.</p>'; return; }
   try {
-    const snap = await db.collection('strike_leaderboard').orderBy('score', 'desc').limit(60).get();
-    const best = new Map();
-    snap.docs.forEach((d) => { const r = d.data(); const k = String(r.name || 'Player').toLowerCase(); if (!best.has(k) || r.score > best.get(k).score) best.set(k, r); });
-    const rows = [...best.values()].sort((a, b) => b.score - a.score).slice(0, 10);
-    el.innerHTML = rows.length ? '<ol>' + rows.map((r) => `<li><span>${esc(r.name)}</span><small>${esc(r.text || '')}</small><b>${Number(r.score).toLocaleString()}</b></li>`).join('') + '</ol>' : '<p class="dim">No scores yet — be the first!</p>';
+    const rows = await NKScores.board('strike', 10);
+    el.innerHTML = rows.length ? '<ol>' + rows.map((r) => `<li><span>${esc(r.name)}</span><small>${esc(r.text || '')}</small><b>${(Number(r.score) || 0).toLocaleString()}</b></li>`).join('') + '</ol>' : '<p class="dim">No scores yet — be the first!</p>';
   } catch { el.innerHTML = '<p class="dim">Leaderboard unavailable.</p>'; }
 }
 function show(id) { document.querySelector('.back').classList.toggle('hidden', id === '#hud' || id === '#queue'); for (const s of ['#menu', '#lobby', '#queue', '#hud']) $(s).classList.toggle('hidden', s !== id); if (id !== '#menu') closeLocker(); }
@@ -278,7 +275,7 @@ function quitSaveMatch() {
   const me = G.me, score = (me.kills || 0) * 100 + (me.hs || 0) * 30;
   if (score <= 0) return null;
   submitted = true;
-  return submitScore(score, `${me.kills} kills · left match`);
+  return submitScore(score, `${me.kills} kills · left match`, { keepalive: true });
 }
 function leave() {
   const p = quitSaveMatch();
@@ -601,7 +598,7 @@ function assignTeam(e) {
   e.team = red <= blue ? 'red' : 'blue';
 }
 function beginRound() {
-  G.inMatch = true; submitted = false; endShown = false; roundStart = performance.now();
+  G.inMatch = true; submitted = false; endShown = false; roundStart = performance.now(); if (window.NKScores) NKScores.startRun('strike');
   Object.assign(RUN, { shots: 0, hits: 0, hsHits: 0, bestStreak: 0 });
   show('#hud'); $('#end').classList.add('hidden');
   const mineList = [...ENT.values()].filter((e) => e.mine).sort((a, b) => (a.bot ? 1 : 0) - (b.bot ? 1 : 0));
@@ -702,12 +699,10 @@ function addXp(xp) {
     localStorage.setItem('nk_profile', JSON.stringify(p));
   } catch {}
 }
-async function submitScore(score, text) {
-  const db = window.__NK_FB_DB;
-  if (!db || score <= 0 || typeof firebase === 'undefined') return;
-  try {
-    await db.collection('strike_leaderboard').add({ name: (getName() || 'Player').slice(0, 16), score: Math.min(1999999999, Math.floor(score)), seconds: Math.round((performance.now() - roundStart) / 1000), text: text.slice(0, 40), createdAt: firebase.firestore.FieldValue.serverTimestamp() });
-  } catch (e) { console.warn('strike submit', e); }
+async function submitScore(score, text, opts) {
+  if (!window.NKScores || score <= 0) return;
+  const r = await NKScores.submit('strike', { score: Math.floor(score), seconds: Math.round((performance.now() - roundStart) / 1000), text: String(text || ''), name: getName() || 'Player' }, opts);
+  if (!r.ok && r.error !== 'already counted') console.warn('strike score not posted', r.error);
 }
 function renderLobby() {
   if (!G.net) return;

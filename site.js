@@ -472,9 +472,7 @@ async function fetchAndRenderHomeLb() {
   const root = document.getElementById('home-lb-root');
   if (!root) return;
   const seq = ++homeLbFetchSeq;
-  const db = typeof window !== 'undefined' ? window.__NK_FB_DB : null;
-
-  if (!db || typeof firebase === 'undefined' || !firebase.firestore) {
+  if (typeof window === 'undefined' || !window.NKScores) {
     if (seq !== homeLbFetchSeq) return;
     root.innerHTML =
       '<p class="home-lb-off">Leaderboards load when you’re online with Firebase. Every game still runs instantly.</p>';
@@ -490,8 +488,7 @@ async function fetchAndRenderHomeLb() {
   const results = await Promise.all(
     HOME_LB_BOARDS.map(async (b) => {
       try {
-        const snap = await db.collection(b.col).orderBy('score', 'desc').limit(8).get();
-        const rows = snap.docs.map((d) => d.data());
+        const rows = await NKScores.board(String(b.col).replace(/_leaderboard$/, ''), 1);
         if (!rows.length) return { ...b, top: null };
         const best = new Map();
         for (const r of rows) {

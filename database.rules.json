@@ -5,25 +5,100 @@
     "strike": {
       "$room": {
         ".read": true,
-        ".write": true,
+        ".write": "$room.matches(/^[A-Z0-9]{3,6}$/)",
         "meta": {
-          ".validate": "newData.hasChildren(['mode', 'state'])"
+          ".validate": "newData.hasChildren(['mode', 'state'])",
+          "mode": {
+            ".validate": "newData.isString() && newData.val().length <= 16"
+          },
+          "state": {
+            ".validate": "newData.isString() && newData.val().length <= 16"
+          },
+          "map": {
+            ".validate": "newData.isString() && newData.val().length <= 24"
+          },
+          "code": {
+            ".validate": "newData.isString() && newData.val() === $room"
+          },
+          "host": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "bots": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 16"
+          },
+          "$other": {
+            ".validate": "newData.isNumber() || newData.isBoolean() || (newData.isString() && newData.val().length <= 64)"
+          }
         },
         "players": {
           "$pid": {
-            ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 24"
+            ".validate": "$pid.length <= 40 && newData.hasChildren(['name'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+            },
+            "kills": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9999"
+            },
+            "deaths": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9999"
+            },
+            "level": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99"
+            },
+            "color": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99"
+            },
+            "$other": {
+              ".validate": "newData.isNumber() || newData.isBoolean() || (newData.isString() && newData.val().length <= 64)"
+            }
           }
         },
         "state": {
           "$pid": {
-            ".validate": "newData.hasChildren(['x', 'y', 'z'])"
+            ".validate": "$pid.length <= 40 && newData.hasChildren(['x', 'y', 'z'])",
+            "x": {
+              ".validate": "newData.isNumber() && newData.val() >= -5000 && newData.val() <= 5000"
+            },
+            "y": {
+              ".validate": "newData.isNumber() && newData.val() >= -5000 && newData.val() <= 5000"
+            },
+            "z": {
+              ".validate": "newData.isNumber() && newData.val() >= -5000 && newData.val() <= 5000"
+            },
+            "hp": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
+            },
+            "$other": {
+              ".validate": "newData.isNumber() || newData.isBoolean() || (newData.isString() && newData.val().length <= 64)"
+            }
           }
         },
         "events": {
-          ".indexOn": ["t"],
+          ".indexOn": [
+            "t"
+          ],
           "$eid": {
-            ".validate": "newData.hasChildren(['type', 't'])"
+            ".validate": "newData.hasChildren(['type', 't'])",
+            "type": {
+              ".validate": "newData.isString() && newData.val().length <= 16"
+            },
+            "p": {
+              "$i": {
+                ".validate": "newData.isNumber() && newData.val() >= -5000 && newData.val() <= 5000"
+              }
+            },
+            "v": {
+              "$i": {
+                ".validate": "newData.isNumber() && newData.val() >= -5000 && newData.val() <= 5000"
+              }
+            },
+            "$other": {
+              ".validate": "newData.isNumber() || newData.isBoolean() || (newData.isString() && newData.val().length <= 64)"
+            }
           }
+        },
+        "$other": {
+          ".validate": false
         }
       }
     }
