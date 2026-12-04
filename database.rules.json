@@ -94,6 +94,16 @@
             },
             "$other": {
               ".validate": "newData.isNumber() || newData.isBoolean() || (newData.isString() && newData.val().length <= 64)"
+            },
+            "o": {
+              "$i": {
+                ".validate": "newData.isNumber() && newData.val() >= -5000 && newData.val() <= 5000"
+              }
+            },
+            "e": {
+              "$i": {
+                ".validate": "newData.isNumber() && newData.val() >= -5000 && newData.val() <= 5000"
+              }
             }
           }
         },
