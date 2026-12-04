@@ -631,6 +631,7 @@
     }
 
     A.showMenu = function () {
+      if (A.state === 'playing' || A.state === 'paused') A.quitSave('menu');
       A.state = 'menu';
       renderBest(); renderProfileBox(); renderAch(); renderModes();
       $('#nk-name').value = getPlayerName();
@@ -658,6 +659,8 @@
     if (three) setTimeout(() => A.load3dProgress(0), 0);
     A.start = function () {
       if (!A.ready3d) { A.pendingStart = true; return; }
+      if (A.state === 'playing' || A.state === 'paused') A.quitSave('restart');
+      quitSavedAt = -1;
       const nm = sanitizeName($('#nk-name').value);
       if (nm) lsSet('nk_player_name', nm);
       audio();
@@ -680,6 +683,35 @@
       if (A.state !== 'paused') return;
       A.state = 'playing'; show(null); lastT = performance.now();
       if (A.onResume) A.onResume();
+    };
+
+    /**
+     * Save a run that ends without a game over (Hub link, Main menu, Restart, closing/hiding the tab).
+     * Games provide A.liveScore = () => ({ score, text }) for their current run.
+     * Returns a promise that settles once the leaderboard write finished (or quickly fails).
+     */
+    let quitSavedAt = -1;
+    A.quitSave = function (why) {
+      if (!(A.state === 'playing' || A.state === 'paused') || typeof A.liveScore !== 'function') return Promise.resolve(false);
+      let o; try { o = A.liveScore() || {}; } catch (_) { return Promise.resolve(false); }
+      const score = Math.max(0, Math.floor(o.score || 0));
+      if (score <= 0 || score === quitSavedAt) return Promise.resolve(false);
+      quitSavedAt = score;
+      const seconds = (performance.now() - runStart) / 1000;
+      if (score > A.getBest()) lsSet(bestKey, score);
+      const p = getProfile(), g = p.games[id] || { plays: 0, best: 0, seconds: 0 };
+      g.best = Math.max(g.best || 0, score); g.last = Date.now(); p.games[id] = g; lsSet('nk_profile', p);
+      const db = fsDb(), prevSub = Number(lsGet(subKey, 0)) || 0;
+      if (!db || score <= prevSub) return Promise.resolve(false);
+      lsSet(subKey, score);
+      const write = db.collection(cfg.collection).add({
+        name: getPlayerName() || 'Player', score: Math.min(1999999999, score),
+        seconds: Math.max(0, Math.min(9999999, Math.floor(seconds))),
+        text: String(o.text || ('Quit · ' + (why || 'left'))).slice(0, 40),
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      }).then(() => { A.toast(`&#127942; Score ${esc(unit(score))} saved to the leaderboard`); return true; })
+        .catch((e) => { console.warn('[NKArcade] quit save failed', e); lsSet(subKey, prevSub); return false; });
+      return Promise.race([write, new Promise((r) => setTimeout(() => r(false), 1800))]);
     };
 
     /** End the run. o = { score, seconds?, text?, stats?: [[label, value]], title? } */
@@ -805,6 +837,15 @@
     }
     A.isMuted = () => muted;
     $('#nk-mute').innerHTML = muted ? '&#128263;' : '&#128266;';
+    // leaving mid-run still posts the score
+    root.querySelector('.nk-back').addEventListener('click', (e) => {
+      if (!(A.state === 'playing' || A.state === 'paused')) return;
+      e.preventDefault();
+      const href = e.currentTarget.href;
+      A.quitSave('hub').finally(() => { location.href = href; });
+    });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) A.quitSave('left'); });
+    global.addEventListener('pagehide', () => A.quitSave('left'));
     $('#nk-mute').addEventListener('click', toggleMute);
     $('#nk-pause-btn').addEventListener('click', () => { if (A.state === 'playing') A.pause(); else if (A.state === 'paused') A.resume(); });
     $('#nk-play').addEventListener('click', () => A.start());
@@ -878,6 +919,7 @@
     renderLevelChip();
     setTimeout(() => A.showMenu(), 0);
     global.__nkArcade = A;
+    global.NKA_last = A;
     return A;
   }
 

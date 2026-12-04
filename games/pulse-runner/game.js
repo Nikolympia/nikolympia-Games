@@ -461,5 +461,7 @@ import NK3D from '../nk3d.js';
     if (biomeT > 0) { c.globalAlpha = Math.min(1, biomeT); NKArcade.glowText(c, B.name.toUpperCase(), W / 2, 150, 42, B.line); c.globalAlpha = 1; }
   }
 
+  // score so far counts even if you quit mid-run (Hub, menu, restart, closing the tab)
+  A.liveScore = () => ({ score: Math.floor(score), text: `${Math.floor(dist)} m (quit)` });
   A.run(update, render);
 })();

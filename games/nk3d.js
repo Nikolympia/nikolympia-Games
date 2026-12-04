@@ -47,6 +47,8 @@ const MODELS = {
   bottle: AS + 'models/waterbottle.glb',
   coin: AS + 'models/k_coin.glb', drone: AS + 'models/k_enemy-flying.glb', flag: AS + 'models/k_flag.glb',
 };
+// Models whose 'forward' is not +Z (so every game can assume +Z = facing direction)
+const MODEL_YAW = { soldier: Math.PI };
 export const HDRS = ['venice_sunset', 'quarry_01', 'blouberg_sunrise_2', 'moonless_golf', 'forest_slope', 'dikhololo_night', 'kiara_1_dawn',
   'studio_small_03', 'empty_warehouse_01', 'potsdamer_platz', 'st_fagans_interior'];
 
@@ -228,6 +230,7 @@ export async function setup(A, o = {}) {
       root.scale.multiplyScalar(s);
       root.position.set(-c.x * s, -(opt.center ? c.y : g.__box.min.y) * s, -c.z * s);
     }
+    if (MODEL_YAW[name]) { root.rotation.y += MODEL_YAW[name]; root.position.x *= -1; root.position.z *= -1; }
     const out = { root: wrap, model: root, clips: g.animations || [], mixer: null, actions: {}, current: null };
     if (out.clips.length) {
       out.mixer = new THREE.AnimationMixer(root);

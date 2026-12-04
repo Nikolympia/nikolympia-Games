@@ -575,5 +575,7 @@ import NK3D from '../nk3d.js';
   A.onMenu = function () { path = null; };
   A.cfg.onModeChange = function () { path = null; };
   const _st = A.onStart; A.onStart = function (m) { _st(m); A.dropLayer('map' + (A.mode || '')); };
+  // score so far counts even if you quit mid-run (Hub, menu, restart, closing the tab)
+  A.liveScore = () => ({ score: score + wave * 100, text: `Wave ${wave} · ${MAPS[A.mode].name} (quit)` });
   A.run(update, render);
 })();

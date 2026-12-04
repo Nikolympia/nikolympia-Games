@@ -603,5 +603,7 @@ import NK3D from '../nk3d.js';
     c.fillStyle = 'rgba(255,255,255,.5)'; c.font = '12px system-ui'; c.fillText('Click a card or press 1–8 to buy · Enter to launch', W / 2, CONT.y + 80);
   }
 
+  // score so far counts even if you quit mid-run (Hub, menu, restart, closing the tab)
+  A.liveScore = () => ({ score, text: `Wave ${wave} · ${kills} kills (quit)` });
   A.run(update, render);
 })();

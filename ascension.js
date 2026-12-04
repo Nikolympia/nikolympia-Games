@@ -2279,6 +2279,20 @@
   if (btnLbSubmit) {
     btnLbSubmit.onclick = () => submitAscScore();
   }
+  // auto-upload your rating when you leave (Hub arrow, closing or hiding the tab) if it beats your last upload
+  function autoSubmitAsc() {
+    try {
+      if (!hasFirestoreLB() || computeProtocolRating() <= (state.lbBestScore || 0)) return null;
+      return submitAscScore();
+    } catch (_) { return null; }
+  }
+  const ascHub = document.querySelector('.asc-hub');
+  if (ascHub) ascHub.addEventListener('click', (e) => {
+    const p = autoSubmitAsc(); if (!p) return;
+    e.preventDefault(); const href = ascHub.href;
+    Promise.race([p, new Promise((r) => setTimeout(r, 1800))]).finally(() => { location.href = href; });
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) autoSubmitAsc(); });
   document.querySelectorAll('.asc-modal-close').forEach((b) => {
     b.onclick = () => {
       document.getElementById('modal-' + b.dataset.close).classList.add('hidden');

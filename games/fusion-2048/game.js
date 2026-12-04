@@ -395,5 +395,7 @@ import NK3D from '../nk3d.js';
     if (comboText) { c.globalAlpha = Math.min(1, comboText.t * 2); NKArcade.glowText(c, comboText.txt, cx, top - 4, 22, '#fb7185'); c.globalAlpha = 1; }
   }
 
+  // score so far counts even if you quit mid-run (Hub, menu, restart, closing the tab)
+  A.liveScore = () => ({ score, text: `Max ${grid ? Math.max(...tiles.map((t) => t.v), 0) : 0} · ${A.mode} (quit)` });
   A.run(update, render);
 })();

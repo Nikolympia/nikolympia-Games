@@ -272,7 +272,20 @@ function afterJoin(code, kind) {
   lastRound = -1;
   onMeta(G.net.meta);
 }
-function leave() { try { if (G.net) G.net.leave(); } catch {} location.href = location.pathname; }
+// leaving mid-match still posts the kills you got
+function quitSaveMatch() {
+  if (submitted || !G.inMatch || !G.me) return null;
+  const me = G.me, score = (me.kills || 0) * 100 + (me.hs || 0) * 30;
+  if (score <= 0) return null;
+  submitted = true;
+  return submitScore(score, `${me.kills} kills · left match`);
+}
+function leave() {
+  const p = quitSaveMatch();
+  const go = () => { try { if (G.net) G.net.leave(); } catch {} location.href = location.pathname; };
+  if (p) Promise.race([p, new Promise((r) => setTimeout(r, 1800))]).finally(go); else go();
+}
+window.addEventListener('pagehide', () => quitSaveMatch());
 window.addEventListener('beforeunload', (ev) => {
   // safety net: ask before closing the tab mid-match (e.g. an accidental Ctrl+W)
   if (G.inMatch && G.me && !endShown) { ev.preventDefault(); ev.returnValue = ''; }

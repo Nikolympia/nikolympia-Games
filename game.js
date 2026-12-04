@@ -1237,6 +1237,28 @@ function showShop(){
   document.getElementById('shop-screen').classList.remove('hidden');
 }
 
+
+// ── Save the run if the player leaves mid-game (Hub arrow, closing or hiding the tab) ──
+function nkWireQuitSave(save, hubSel){
+  let leaving=false;
+  const hub=document.querySelector(hubSel);
+  if(hub)hub.addEventListener('click',(e)=>{
+    const p=save('hub'); if(!p)return;
+    e.preventDefault(); const href=hub.href; leaving=true;
+    Promise.race([p,new Promise(r=>setTimeout(r,1800))]).finally(()=>{location.href=href});
+  });
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&!leaving)save('left')});
+  window.addEventListener('pagehide',()=>{if(!leaving)save('left')});
+}
+let quitSaved=false;
+function quitSaveRun(why){
+  if(quitSaved||!(state==='playing'||state==='levelup'))return null;
+  const sc=getRunScore(); if(sc<=0)return null;
+  quitSaved=true;
+  const sv=loadSave(); if(gtime>sv.maxTime){sv.maxTime=gtime;saveSave(sv)}
+  return submitOnlineScore(getUsername(),sc,Math.floor(gtime),`Lv${player.level} ${kills}kills quit`);
+}
+nkWireQuitSave(quitSaveRun,'#back-to-hub');
 function hideAll(){
   ['title-screen','char-screen','shop-screen','levelup-screen','gameover-screen','victory-screen','lb-screen','pause-screen'].forEach(id=>{
     document.getElementById(id)?.classList.add('hidden');
@@ -1279,7 +1301,7 @@ function showGlobalLBScreen(){
 function startGame(charId){
   const nameVal=document.getElementById('username-input').value;
   setUsername(nameVal||'Player');
-  hideAll();initAudio();initGame(charId);gamePaused=false;state='playing';lastTs=0;startMusic();syncPauseUi();
+  hideAll();initAudio();initGame(charId);gamePaused=false;quitSaved=false;state='playing';lastTs=0;startMusic();syncPauseUi();
 }
 
 // ──── RENDER ────

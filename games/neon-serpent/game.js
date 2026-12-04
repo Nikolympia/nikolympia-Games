@@ -611,5 +611,7 @@ import NK3D from '../nk3d.js';
   }
 
 
+  // score so far counts even if you quit mid-run (Hub, menu, restart, closing the tab)
+  A.liveScore = () => ({ score: Math.floor(score), text: `Lv ${level} · len ${maxLen} · quit` });
   A.run(update, render);
 })();

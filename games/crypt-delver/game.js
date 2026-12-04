@@ -13,8 +13,8 @@ import NK3D from '../nk3d.js';
     orc: { n: 'Orc Brute', ch: 'O', col: '#f97316', hp: 32, atk: 9, def: 3, xp: 22, min: 5 },
     wraith: { n: 'Wraith', ch: 'W', col: '#93c5fd', hp: 22, atk: 9, def: 2, xp: 26, min: 7, fast: true, drain: true },
     mage: { n: 'Dark Mage', ch: 'M', col: '#e879f9', hp: 20, atk: 11, def: 1, xp: 30, min: 8, ranged: 6 },
-    lich: { n: 'LICH LORD', ch: 'L', col: '#f43f5e', hp: 90, atk: 13, def: 5, xp: 150, min: 99, ranged: 6, boss: true },
-    dragon: { n: 'ELDER DRAGON', ch: 'D', col: '#ef4444', hp: 160, atk: 18, def: 7, xp: 300, min: 99, ranged: 4, boss: true },
+    lich: { n: 'LICH LORD', ch: 'L', col: '#f43f5e', hp: 70, atk: 10, def: 4, xp: 150, min: 99, ranged: 6, boss: true },
+    dragon: { n: 'ELDER DRAGON', ch: 'D', col: '#ef4444', hp: 130, atk: 14, def: 6, xp: 300, min: 99, ranged: 4, boss: true },
   };
   const A = NKArcade.create({
     three: true,
@@ -87,12 +87,23 @@ import NK3D from '../nk3d.js';
       const b = spawnMon(floor % 10 === 0 ? 'dragon' : 'lich', last.cx - 1, last.cy);
       if (b) { bossAlive = true; say(`⚠ A ${b.n} guards the stairs!`, '#f43f5e'); }
     }
+    // Difficulty curve: a few more monsters each floor, new monster types phase in gradually
+    // (a type is rare on the floor it first appears and becomes common over the next floors).
     const pool = Object.entries(MONS).filter(([, m]) => m.min <= floor);
-    const nMon = 4 + Math.floor(floor * 1.3);
+    const nMon = Math.min(16, 3 + Math.floor(floor * 0.9));
+    const weights = pool.map(([, m]) => Math.min(3, 0.4 + (floor - m.min) * 0.6) * (floor - m.min > 6 ? 0.5 : 1));
+    const wsum = weights.reduce((a, b) => a + b, 0);
     for (let i = 0; i < nMon; i++) {
       const r = rooms[1 + rnd(rooms.length - 1)] || last;
-      const [k] = pool[Math.max(0, pool.length - 1 - rnd(Math.min(pool.length, 4)))];
-      spawnMon(k, r.x + rnd(r.w), r.y + rnd(r.h));
+      let pick = Math.random() * wsum, j = 0;
+      while (j < pool.length - 1 && pick > weights[j]) { pick -= weights[j]; j++; }
+      spawnMon(pool[j][0], r.x + rnd(r.w), r.y + rnd(r.h));
+    }
+    // gear keeps pace with the monsters: every floor has one weapon or armour upgrade and a potion
+    for (const type of [floor % 2 ? 'weapon' : 'armor', 'potion']) {
+      const r = rooms[1 + rnd(Math.max(1, rooms.length - 1))] || last;
+      const x = r.x + rnd(r.w), y = r.y + rnd(r.h);
+      if (!(x === pl.x && y === pl.y) && map[y][x] === 0) items.push({ x, y, type, v: 0, hidden: false });
     }
     const nItem = 4 + rnd(4);
     for (let i = 0; i < nItem; i++) {
@@ -102,7 +113,7 @@ import NK3D from '../nk3d.js';
       const roll = Math.random();
       let type = 'gold';
       if (roll < 0.22) type = 'potion'; else if (roll < 0.32) type = 'blast'; else if (roll < 0.4) type = 'blink'; else if (roll < 0.45) type = 'mapsc';
-      else if (roll < 0.53) type = 'weapon'; else if (roll < 0.61) type = 'armor'; else if (roll < 0.72) type = 'trap';
+      else if (roll < 0.5) type = 'weapon'; else if (roll < 0.56) type = 'armor'; else if (roll < 0.66) type = 'trap';
       items.push({ x, y, type, v: type === 'gold' ? 5 + rnd(10 + floor * 6) : 0, hidden: type === 'trap' });
     }
     if (Math.random() < 0.6) { const r = rooms[1 + rnd(Math.max(1, rooms.length - 2))] || start; shrines.push({ x: r.cx, y: r.y, used: false }); if (map[r.y][r.cx] !== 0) shrines.pop(); }
@@ -121,8 +132,10 @@ import NK3D from '../nk3d.js';
   }
   function spawnMon(k, x, y) {
     if (at(x, y) || (x === pl.x && y === pl.y) || mons.some((m) => m.x === x && m.y === y)) return null;
-    const d = MONS[k], s = 1 + (floor - 1) * 0.12;
-    const m = { k, ...d, x, y, hp: Math.round(d.hp * s), max: Math.round(d.hp * s), atk: Math.round(d.atk * s), def: d.def + Math.floor(floor / 6), awake: !!d.boss, tick: 0, flash: 0 };
+    // gentle stat scaling: HP +8%/floor, attack +5%/floor beyond the type's first floor
+    const d = MONS[k], depth = Math.max(0, floor - (d.boss ? 5 : d.min));
+    const sh = 1 + depth * 0.08, sa = 1 + depth * 0.05;
+    const m = { k, ...d, x, y, hp: Math.round(d.hp * sh), max: Math.round(d.hp * sh), atk: Math.round(d.atk * sa), def: d.def + Math.floor(depth / 5), awake: !!d.boss, tick: 0, flash: 0 };
     mons.push(m);
     return m;
   }
@@ -223,7 +236,7 @@ import NK3D from '../nk3d.js';
       else if (it.type === 'mapsc') { pl.mapsc++; say('Found a Map scroll.', '#a3e635'); A.sfx('select'); }
       else if (it.type === 'weapon') { const b = 1 + rnd(2) + Math.floor(floor / 3); pl.atk += b; pl.weapon = WEAPONS[Math.min(WEAPONS.length - 1, Math.floor(floor / 2))]; say(`Equipped ${pl.weapon}! ATK +${b}`, '#e879f9'); A.sfx('power'); }
       else if (it.type === 'armor') { const b = 1 + Math.floor(floor / 4); pl.def += b; pl.max += 4; pl.hp += 4; pl.armor = ARMORS[Math.min(ARMORS.length - 1, Math.floor(floor / 2))]; say(`Donned ${pl.armor}! DEF +${b}`, '#38bdf8'); A.sfx('power'); }
-      else if (it.type === 'trap') { const d = 3 + floor; pl.hp -= d; say(`A spike trap! -${d} HP`, '#f87171'); A.sfx('hurt'); A.shake(6); F.add(cx, cy, '-' + d, '#f87171'); if (pl.hp <= 0) die('a spike trap'); }
+      else if (it.type === 'trap') { const d = 2 + Math.round(floor * 0.6); pl.hp -= d; say(`A spike trap! -${d} HP`, '#f87171'); A.sfx('hurt'); A.shake(6); F.add(cx, cy, '-' + d, '#f87171'); if (pl.hp <= 0) die('a spike trap'); }
     }
     const sh = shrines.find((s) => s.x === pl.x && s.y === pl.y && !s.used);
     if (sh) {
@@ -243,7 +256,7 @@ import NK3D from '../nk3d.js';
   function descend() {
     if (dead || pl.x !== stairs.x || pl.y !== stairs.y) return;
     if (bossAlive) { say('Defeat the boss first!', '#f43f5e'); return; }
-    pl.hp = Math.min(pl.max, pl.hp + Math.ceil(pl.max * 0.2));
+    pl.hp = Math.min(pl.max, pl.hp + Math.ceil(pl.max * 0.3));
     newFloor();
   }
   function quaff() {
@@ -757,5 +770,7 @@ import NK3D from '../nk3d.js';
     c.fillText('Walk into monsters to fight · ✦ shrine = blessing · glowing stairs = next floor · arrows / WASD / tap', 12, H - 12);
   }
 
+  // score so far counts even if you quit mid-run (Hub, menu, restart, closing the tab)
+  A.liveScore = () => (pl ? { score: floor * 500 + kills * 20 + pl.gold * 2 + pl.lvl * 100, text: `Floor ${floor} · Lv ${pl.lvl} · quit` } : { score: 0 });
   A.run(update, render);
 })();

@@ -543,5 +543,7 @@ import NK3D from '../nk3d.js';
   }
 
   A.touchButtons([{ side: 'right', buttons: [{ key: 'fire', label: '⚡', cls: 'wide' }] }]);
+  // score so far counts even if you quit mid-run (Hub, menu, restart, closing the tab)
+  A.liveScore = () => ({ score, text: `Stage ${stage} (quit)` });
   A.run(update, render);
 })();

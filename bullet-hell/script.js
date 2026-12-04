@@ -758,7 +758,31 @@
     submitGlobalScore(survivalTime, grazeTotal);
   }
 
+
+  // ── Save the run if the player leaves mid-game (Hub arrow, closing or hiding the tab) ──
+  function nkWireQuitSave(save, hubSel){
+    let leaving=false;
+    const hub=document.querySelector(hubSel);
+    if(hub)hub.addEventListener('click',(e)=>{
+      const p=save('hub'); if(!p)return;
+      e.preventDefault(); const href=hub.href; leaving=true;
+      Promise.race([p,new Promise(r=>setTimeout(r,1800))]).finally(()=>{location.href=href});
+    });
+    document.addEventListener('visibilitychange',()=>{if(document.hidden&&!leaving)save('left')});
+    window.addEventListener('pagehide',()=>{if(!leaving)save('left')});
+  }
+  
+  let quitSaved = false;
+  function quitSaveRun() {
+    if (quitSaved || !(phase === 'playing' || phase === 'paused') || survivalTime < 0.35) return null;
+    quitSaved = true;
+    if (survivalTime > bestTime) { bestTime = survivalTime; try { localStorage.setItem(CONFIG.STORAGE_KEY, String(bestTime)); } catch (_) {} }
+    return submitGlobalScore(survivalTime, grazeTotal);
+  }
+  nkWireQuitSave(quitSaveRun, '#back-to-hub');
+
   function openMenu() {
+    quitSaveRun();
     phase = 'menu';
     run = createRunProfile();
     bullets = [];
@@ -792,6 +816,7 @@
     player.vx = 0;
     player.vy = 0;
     resetPat();
+    quitSaved = false;
     phase = 'playing';
     menuOverlay.classList.add('hidden');
     overlay.classList.add('hidden');

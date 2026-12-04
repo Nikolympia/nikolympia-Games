@@ -432,5 +432,7 @@ import NK3D from '../nk3d.js';
     V.drawFloaters(c, 1.2);
   }
 
+  // score so far counts even if you quit mid-run (Hub, menu, restart, closing the tab)
+  A.liveScore = () => ({ score: Math.round(score), text: `${lines} lines · Lv ${level} (quit)` });
   A.run(update, render);
 })();

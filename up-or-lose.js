@@ -1159,6 +1159,26 @@
     c.closePath();
   }
 
+  // ── Save the run if the player leaves mid-game (Hub arrow, closing or hiding the tab) ──
+  let quitSaved = false, uolLeaving = false;
+  function quitSaveRun() {
+    if (quitSaved || !running || runEnded || heightPx < 1) return null;
+    quitSaved = true;
+    const s = loadSave();
+    if (heightPx > s.best) { s.best = heightPx; saveSave(s, { immediateCloud: true }); }
+    return submitOnline(s.username || 'Player', heightPx, Math.floor(runTime), 'ALT quit');
+  }
+  (() => {
+    const hub = document.querySelector('.uol-hub');
+    if (hub) hub.addEventListener('click', (e) => {
+      const p = quitSaveRun(); if (!p) return;
+      e.preventDefault(); uolLeaving = true; const href = hub.href;
+      Promise.race([p, new Promise((r) => setTimeout(r, 1800))]).finally(() => { location.href = href; });
+    });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && !uolLeaving) quitSaveRun(); });
+    window.addEventListener('pagehide', () => { if (!uolLeaving) quitSaveRun(); });
+  })();
+
   function endGame(reason) {
     if (runEnded) return;
     runEnded = true;
@@ -1279,7 +1299,7 @@
     document.getElementById('uol-hud-best').textContent = String(s.best);
     seedWorld();
     show('game');
-    running = true;
+    running = true; quitSaved = false;
     lastTs = performance.now();
     requestAnimationFrame(gameLoop);
   };
@@ -1293,7 +1313,7 @@
     document.getElementById('uol-hud-best').textContent = String(s.best);
     seedWorld();
     show('game');
-    running = true;
+    running = true; quitSaved = false;
     lastTs = performance.now();
     requestAnimationFrame(gameLoop);
   };
