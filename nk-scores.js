@@ -68,5 +68,44 @@
   }
   global.NKWallet = { call: walletCall };
 
+  /** Player level: XP lives on the server; the local profile only mirrors it. */
+  function playerName() { try { return String(JSON.parse(localStorage.getItem('nk_player_name') || '""') || '').slice(0, 20); } catch (_) { return ''; } }
+  function readProfile() { try { return JSON.parse(localStorage.getItem('nk_profile') || '{}') || {}; } catch (_) { return {}; } }
+  function mirrorXp(d) {
+    if (!d || typeof d.xp !== 'number') return null;
+    const p = readProfile(); p.xp = d.xp;
+    try { localStorage.setItem('nk_profile', JSON.stringify(p)); } catch (_) {}
+    try { global.dispatchEvent(new CustomEvent('nk-xp', { detail: d.xp })); } catch (_) {}
+    return d.xp;
+  }
+  async function profileCall(action, extra, opts) {
+    const body = Object.assign({ wallet: localStorage.getItem(WALLET_KEY) || '', name: playerName() }, extra || {});
+    try { const u = typeof firebase !== 'undefined' && firebase.auth && firebase.auth().currentUser; if (u) body.idToken = await u.getIdToken(); } catch (_) {}
+    try {
+      const res = await fetch(API + '/profile/' + action, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), keepalive: !!(opts && opts.keepalive), credentials: 'omit' });
+      const d = await res.json();
+      if (d && d.wallet) localStorage.setItem(WALLET_KEY, d.wallet);
+      mirrorXp(d);
+      return d;
+    } catch (e) { return { ok: false, error: 'offline' }; }
+  }
+  const NKProfile = {
+    /** Load the real level from the server (first time: brings this device's old XP over once, capped). */
+    sync() {
+      const extra = {};
+      if (!localStorage.getItem('nk_xp_legacy_sent')) extra.legacyXp = Number(readProfile().xp) || 0;
+      return profileCall('sync', extra).then((d) => { if (d && d.ok) localStorage.setItem('nk_xp_legacy_sent', '1'); return d; });
+    },
+    /** Ask the server to credit XP for the run that used this game's ticket. */
+    async earn(game, o, opts) {
+      const token = await (tickets[game] || Promise.resolve(null));
+      if (!token) return { ok: false, error: 'offline' };
+      return profileCall('earn', Object.assign({ token }, o || {}), opts);
+    },
+  };
+  global.NKProfile = NKProfile;
+  // every page that loads this file shows the server's level
+  if (global.document) setTimeout(() => { NKProfile.sync(); }, 300);
+
   global.NKScores = { startRun, submit, board, tops, hasTicket: (g) => !!tickets[g], ticket: (g) => tickets[g] || Promise.resolve(null) };
 })(typeof window !== 'undefined' ? window : globalThis);

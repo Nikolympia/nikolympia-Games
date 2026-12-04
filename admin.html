@@ -21,6 +21,10 @@
 <div class="row"><input id="key" type="password" placeholder="Admin key" size="40" autocomplete="off"><button id="load">Load all boards</button></div>
 <div class="row"><input id="filter" placeholder="Filter by name or game"></div>
 <div id="msg"></div>
+<h1 style="margin-top:28px">Player levels</h1>
+<div class="row"><button id="loadlv">Load player levels</button><input id="lvfilter" placeholder="Filter by name"></div>
+<table><thead><tr><th>Name (last used)</th><th>Level</th><th>XP</th><th>Last seen</th><th>Set level</th></tr></thead><tbody id="lvrows"></tbody></table>
+<h1 style="margin-top:28px">Leaderboards</h1>
 <table><thead><tr><th>Game</th><th>Name</th><th>Score</th><th>Time</th><th>Note</th><th></th></tr></thead><tbody id="rows"></tbody></table>
 <script>
   const $ = (s) => document.querySelector(s);
@@ -46,6 +50,27 @@
     $('#msg').textContent = data.length + ' entries' + (d.bans.length ? ' · banned: ' + d.bans.map((b) => b.nkey).join(', ') : '');
   }
   $('#load').onclick = load;
+  let lv = [];
+  const levelOf = (xp) => Math.floor(Math.sqrt(xp / 60)) + 1;
+  function renderLv() {
+    const f = $('#lvfilter').value.trim().toLowerCase();
+    $('#lvrows').innerHTML = lv.filter((r) => !f || (r.name || '').toLowerCase().includes(f)).map((r, i) =>
+      `<tr><td>${esc(r.name || '(no name)')}</td><td>${levelOf(r.xp)}</td><td>${Number(r.xp).toLocaleString()}</td><td>${r.updated ? new Date(r.updated).toLocaleString() : ''}</td>
+       <td><input type="number" min="1" max="200" size="4" id="lv${i}" value="${levelOf(r.xp)}"> <button data-setlv="${i}">Save</button></td></tr>`).join('');
+  }
+  async function loadLv() {
+    const d = await api({ action: 'profiles' });
+    if (!d.ok) { $('#msg').textContent = d.error === 'forbidden' ? 'Wrong key.' : 'Error: ' + d.error; return; }
+    lv = d.rows; renderLv(); $('#msg').textContent = lv.length + ' players';
+  }
+  $('#loadlv').onclick = loadLv;
+  $('#lvfilter').oninput = renderLv;
+  $('#lvrows').onclick = async (e) => {
+    const i = e.target.dataset.setlv; if (i == null) return;
+    const L = Math.max(1, Math.min(200, parseInt($('#lv' + i).value, 10) || 1));
+    await api({ action: 'setxp', wid: lv[i].wid, xp: (L - 1) * (L - 1) * 60 });
+    $('#msg').textContent = 'Set ' + (lv[i].name || 'player') + ' to level ' + L; loadLv();
+  };
   $('#filter').oninput = render;
   $('#rows').onclick = async (e) => {
     const del = e.target.dataset.del, ban = e.target.dataset.ban;

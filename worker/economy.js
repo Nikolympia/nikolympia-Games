@@ -53,7 +53,25 @@ const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k);
 const enc = new TextEncoder();
 const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
+// ── Player level (XP) ─────────────────────────────────────────────────────
+// XP only comes from verified runs: capped by what that run could give in the real time it lasted
+// (same formula as the games), once per run ticket, and at most XP_PER_HOUR per player per hour.
+const ARCADE_XP_GAMES = ['neon_serpent', 'stack_storm', 'shatter_break', 'astro_rampage', 'pulse_runner', 'fusion_2048', 'last_bastion', 'crypt_delver'];
+const XP_PER_HOUR = 15000, XP_LEGACY_CAP = 15000;
+export function maxRunXp(game, c, e) {
+  if (ARCADE_XP_GAMES.includes(game)) {
+    if (e < 5) return 0;
+    return 2 * (10 + Math.min(120, Math.floor(e / 4)) + Math.min(200, Math.floor(e * 1.5)) + 30); // x2 = featured-day bonus
+  }
+  if (game === 'strike') {
+    if (e < 15) return 0;
+    return 15 + clampInt(c.kills, 0, e + 5) * 6 + (c.win ? 80 : 0);
+  }
+  return 0;
+}
+
 export function setupEconomyTables(sql) {
+  sql.exec(`CREATE TABLE IF NOT EXISTS xp (wid TEXT PRIMARY KEY, xp INTEGER, legacy INTEGER, name TEXT, win_start INTEGER, win_xp INTEGER, updated INTEGER)`);
   sql.exec(`CREATE TABLE IF NOT EXISTS econ (wid TEXT, game TEXT, coins INTEGER, data TEXT, legacy INTEGER, earned INTEGER, updated INTEGER, PRIMARY KEY (wid, game))`);
   sql.exec(`CREATE TABLE IF NOT EXISTS econ_owner (wid TEXT PRIMARY KEY, merged INTEGER)`);
   sql.exec(`CREATE TABLE IF NOT EXISTS earns (nonce TEXT PRIMARY KEY, wid TEXT, credited INTEGER, exp INTEGER)`);
@@ -115,6 +133,57 @@ export class Economy {
       }
     }
     return { wid: fwid, wallet: devTok, account: true };
+  }
+
+  xpRow(wid) {
+    let r = this.sql.exec('SELECT xp, legacy, name, win_start, win_xp FROM xp WHERE wid = ?', wid).toArray()[0];
+    if (!r) { this.sql.exec('INSERT OR IGNORE INTO xp (wid, xp, legacy, name, win_start, win_xp, updated) VALUES (?, 0, 0, ?, 0, 0, ?)', wid, '', Date.now()); r = { xp: 0, legacy: 0, name: '', win_start: 0, win_xp: 0 }; }
+    return r;
+  }
+  async handleXp(action, b, ip, cleanName) {
+    if (this.limited(ip, 'xp', 60, 60_000)) return [429, { ok: false, error: 'slow down' }];
+    const who = await this.resolve(b);
+    // first sign-in: the account keeps the higher of the two levels (never added together, so no farming)
+    if (who.account) {
+      const dev = await this.deviceId(b.wallet);
+      if (dev) { const d = this.xpRow(dev), a = this.xpRow(who.wid); if (d.xp > a.xp) { this.sql.exec('UPDATE xp SET xp = ?, legacy = 1 WHERE wid = ?', d.xp, who.wid); } if (d.xp) this.sql.exec('UPDATE xp SET xp = 0, legacy = 1 WHERE wid = ?', dev); }
+    }
+    const r = this.xpRow(who.wid);
+    const name = b.name ? cleanName(b.name) : r.name;
+    const out = (extra = {}) => [200, { ok: true, wallet: who.wallet, account: who.account, xp: r.xp, ...extra }];
+    if (action === 'sync') {
+      if (!r.legacy) {
+        const iph = (await this.sign('ip:xp:' + ip)).slice(0, 22);
+        const ipUsed = this.sql.exec('SELECT 1 FROM legacy_ips WHERE iph = ?', iph).toArray().length > 0;
+        const L = clampInt(b.legacyXp, 0, XP_LEGACY_CAP);
+        if (L > 0 && !ipUsed && Date.now() < LEGACY_UNTIL) { this.sql.exec('INSERT OR IGNORE INTO legacy_ips (iph, at) VALUES (?, ?)', iph, Date.now()); r.xp += L; }
+        r.legacy = 1;
+      }
+      this.sql.exec('UPDATE xp SET xp = ?, legacy = ?, name = ?, updated = ? WHERE wid = ?', r.xp, r.legacy, name, Date.now(), who.wid);
+      return out();
+    }
+    if (action === 'earn') {
+      const tk = await this.readTicket(b.token);
+      if (!tk) return [403, { ok: false, error: 'invalid ticket' }];
+      const e = (Date.now() - tk.t) / 1000;
+      if (e > 6 * 3600) return [403, { ok: false, error: 'ticket expired' }];
+      const cap = maxRunXp(tk.g, b, e);
+      const want = Math.min(clampInt(b.xp, 0, 100000), cap);
+      const key = 'xp:' + tk.n;
+      const prev = this.sql.exec('SELECT wid, credited FROM earns WHERE nonce = ?', key).toArray()[0];
+      if (prev && prev.wid !== who.wid) return [403, { ok: false, error: 'ticket used' }];
+      let add = Math.max(0, want - (prev ? prev.credited : 0));
+      const now = Date.now();
+      if (now - r.win_start > 3600_000) { r.win_start = now; r.win_xp = 0; }
+      add = Math.min(add, Math.max(0, XP_PER_HOUR - r.win_xp));
+      if (add > 0) {
+        r.xp += add; r.win_xp += add;
+        this.sql.exec('INSERT OR REPLACE INTO earns (nonce, wid, credited, exp) VALUES (?, ?, ?, ?)', key, who.wid, (prev ? prev.credited : 0) + add, tk.t + 7 * 3600_000);
+      }
+      this.sql.exec('UPDATE xp SET xp = ?, name = ?, win_start = ?, win_xp = ?, updated = ? WHERE wid = ?', r.xp, name, r.win_start, r.win_xp, now, who.wid);
+      return out({ earned: add });
+    }
+    return [404, { ok: false, error: 'not found' }];
   }
 
   async handle(g, action, b, ip) {

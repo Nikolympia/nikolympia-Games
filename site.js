@@ -961,6 +961,7 @@ const ACH_TOTALS = { 'neon-serpent': 11, 'stack-storm': 11, 'shatter-break': 10,
 const LEVEL_TITLES = [[1, 'Rookie'], [5, 'Challenger'], [10, 'Contender'], [15, 'Elite'], [25, 'Champion'], [40, 'Legend'], [60, 'Mythic']];
 function nkLevel(xp) { return Math.floor(Math.sqrt(xp / 60)) + 1; }
 function nkXpFor(lv) { return (lv - 1) * (lv - 1) * 60; }
+window.addEventListener('nk-xp', () => { try { renderProfileCard(); } catch (_) {} });
 function renderProfileCard() {
   const el = document.getElementById('nk-profile-card');
   if (!el) return;

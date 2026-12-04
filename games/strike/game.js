@@ -71,6 +71,7 @@ function refreshHeader() {
   $('#pc-level').textContent = 'LV ' + (Math.floor(Math.sqrt(xp / 60)) + 1);
   if ($('#locker-coins')) $('#locker-coins').textContent = p.coins.toLocaleString();
 }
+window.addEventListener('nk-xp', () => { try { refreshHeader(); } catch (_) {} });
 function initMenu() {
   nameIn.value = getName();
   nameIn.addEventListener('change', () => setName(nameIn.value));
@@ -715,6 +716,7 @@ function showEnd(m) {
     creditMatch({ kills: me.kills, hs: me.hs || 0, win: iWon });
     Object.assign(p.stats, { kills: p.stats.kills + me.kills, deaths: p.stats.deaths + me.deaths, wins: p.stats.wins + (iWon ? 1 : 0), matches: p.stats.matches + 1, hs: p.stats.hs + (me.hs || 0), shots: p.stats.shots + RUN.shots, hits: p.stats.hits + RUN.hits, bestStreak: Math.max(p.stats.bestStreak, RUN.bestStreak || 0) });
     saveProfile(p); addXp(xp); refreshHeader();
+    if (window.NKProfile) NKProfile.earn('strike', { xp, kills: me.kills, win: iWon }).then(() => refreshHeader());
     const acc = RUN.shots ? Math.round(RUN.hits / RUN.shots * 100) : 0;
     $('#end-rewards').innerHTML = `<div><span>Kills</span><b>${me.kills}</b></div><div><span>Deaths</span><b>${me.deaths}</b></div><div><span>Headshots</span><b>${me.hs || 0}</b></div><div><span>Accuracy</span><b>${acc}%</b></div><div class="gold"><span>Coins</span><b>+${coins} 🪙</b></div><div class="xp"><span>XP</span><b>+${xp}</b></div>`;
     submitScore(score, `${me.kills}K ${me.deaths}D · ${MODE_NAMES[matchMode()]}${iWon ? ' · WIN' : ''}`);

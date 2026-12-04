@@ -467,6 +467,7 @@
     };
 
     // ── Profile / XP ──
+    global.addEventListener('nk-xp', () => { try { renderLevelChip(); } catch (_) {} });
     function renderLevelChip() {
       const p = getProfile();
       const lv = levelFromXp(p.xp);
@@ -711,6 +712,8 @@
       if (isBest && prevBest > 0) xp += 30;
       if (featured) xp *= 2;
       const lvInfo = addXp(xp);
+      // the server decides the real XP (checked against the real time played); the bar updates when it answers
+      if (global.NKProfile) global.NKProfile.earn(GID, { xp, seconds: Math.floor(seconds), score });
 
       $('#nk-over-title').textContent = o.title || 'Game over';
       $('#nk-final').textContent = unit(score);

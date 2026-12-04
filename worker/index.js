@@ -101,6 +101,12 @@ export class ScoreBoard {
     if (req.method === 'POST') { const raw = await req.text(); if (raw.length > 6000) return json({ ok: false, error: 'too large' }, 413); try { body = JSON.parse(raw || '{}'); } catch { return json({ ok: false, error: 'bad json' }, 400); } if (!body || typeof body !== 'object') body = {}; }
     try {
       await this.ensureImported();
+      const xm = url.pathname.match(/^\/api\/profile\/(sync|earn)$/);
+      if (xm) {
+        if (req.method !== 'POST') return json({ ok: false }, 405);
+        const [status, out] = await this.econ.handleXp(xm[1], body, ip, cleanName);
+        return json(out, status);
+      }
       const em = url.pathname.match(/^\/api\/econ\/([a-z]+)\/(wallet|earn|buy)$/);
       if (em) {
         if (req.method !== 'POST') return json({ ok: false }, 405);
@@ -225,6 +231,14 @@ export class ScoreBoard {
         return json({ ok: true });
       case 'list':
         return json({ ok: true, rows: this.sql.exec('SELECT game, name, score, seconds, text, at FROM scores ORDER BY game, score DESC').toArray(), bans: this.sql.exec('SELECT nkey FROM bans').toArray() });
+      case 'profiles': // player levels, newest first (name = last name used in a game)
+        return json({ ok: true, rows: this.sql.exec('SELECT wid, name, xp, updated FROM xp ORDER BY xp DESC LIMIT 500').toArray() });
+      case 'setxp': {
+        const xp = Math.max(0, Math.floor(Number(b.xp) || 0));
+        if (typeof b.wid !== 'string' || !b.wid) return json({ ok: false, error: 'wid required' }, 400);
+        this.sql.exec('UPDATE xp SET xp = ? WHERE wid = ?', xp, b.wid);
+        return json({ ok: true });
+      }
       case 'reimport':
         this.setKv('imported', '');
         await this.ensureImported(true);
