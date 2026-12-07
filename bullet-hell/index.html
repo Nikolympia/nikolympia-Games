@@ -5,7 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
   <title>Survival Danmaku — Bullet Hell</title>
+  <meta name="description" content="Survival Danmaku is a pure bullet-hell dodging game. There is no shooting: bullet patterns fill the screen and you weave through them for as long as you ca">
   <link rel="stylesheet" href="style.css">
+  <!-- nk-ld:start -->
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "Survival Danmaku", "url": "https://nikolympiagames.com/bullet-hell/", "description": "Survival Danmaku is a pure bullet-hell dodging game. There is no shooting: bullet patterns fill the screen and you weave through them for as long as you can. Patterns get faster and denser over time, and grazing bullets on purpose gives bonus points.", "genre": "Bullet hell", "image": "https://nikolympiagames.com/covers/survival-danmaku.jpg", "gamePlatform": ["Web browser", "Desktop", "Mobile"], "applicationCategory": "Game", "operatingSystem": "Any", "playMode": "SinglePlayer", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD", "availability": "https://schema.org/InStock"}, "author": {"@type": "Organization", "name": "Nikolympia Games", "url": "https://nikolympiagames.com"}, "publisher": {"@type": "Organization", "name": "Nikolympia Games", "url": "https://nikolympiagames.com"}}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Games", "item": "https://nikolympiagames.com/"}, {"@type": "ListItem", "position": 2, "name": "Survival Danmaku", "item": "https://nikolympiagames.com/bullet-hell/"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is there a way to shoot?", "acceptedAnswer": {"@type": "Answer", "text": "No — Survival Danmaku is about dodging only. Your score is the time you survive."}}, {"@type": "Question", "name": "Any tips?", "acceptedAnswer": {"@type": "Answer", "text": "Watch the gaps, not the bullets, and use focus mode for tight spots."}}, {"@type": "Question", "name": "Is Survival Danmaku free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Survival Danmaku is completely free to play in your browser on desktop and mobile — no download, no install, no account needed."}}, {"@type": "Question", "name": "Is there a leaderboard?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Every score is checked by our server against the real time played, so the board only shows real runs."}}]}</script>
+  <!-- nk-ld:end -->
+  <link rel="stylesheet" href="../nk-guide.css">
+  <script src="../nk-guide.js" defer></script>
+  <link rel="manifest" href="/manifest.webmanifest">
 </head>
 <body>
   <div class="shell">
@@ -85,8 +94,29 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="../firebase-config.js"></script>
   <script src="../nk-scores.js"></script>
+  <script src="../nk-ads.js"></script>
   <script src="script.js"></script>
   <script type="importmap">{"imports":{"three":"../games/lib3d/three.module.min.js"}}</script>
   <script type="module" src="bh3d.js"></script>
+<!-- nk-guide:start -->
+<article class="nk-guide" id="nk-guide" aria-labelledby="nk-guide-title">
+  <button type="button" class="nk-guide-close" aria-label="Close guide" data-nk-guide-close>&times;</button>
+  <nav class="nk-guide-crumbs" aria-label="Breadcrumb"><a href="/">Games</a> › <a href="/#games">Action</a> › <span>Survival Danmaku</span></nav>
+  <h1 id="nk-guide-title">Survival Danmaku — play free online</h1>
+  <p class="nk-guide-meta">Bullet hell · Free · Browser (desktop &amp; mobile) · By Nikolympia Games</p>
+  <p>Survival Danmaku is a pure bullet-hell dodging game. There is no shooting: bullet patterns fill the screen and you weave through them for as long as you can. Patterns get faster and denser over time, and grazing bullets on purpose gives bonus points.</p>
+  <h2>How to play Survival Danmaku</h2>
+  <ul><li>Move your tiny hitbox through the gaps in the bullet patterns.</li><li>Hold <b>Shift</b> for focus mode: slower, precise movement.</li><li>Fly close to bullets without touching them to <b>graze</b> for bonus points.</li><li>One hit ends the run — your score is how long you survived.</li></ul>
+  <h2>Controls</h2>
+  <p>WASD or arrow keys to move · Shift for focus (slow) mode · Touch: drag to move</p>
+  <h2>Features</h2>
+  <ul><li>Dozens of escalating bullet patterns</li><li>Focus mode and graze scoring</li><li>Runs of 30 seconds to several minutes</li><li>Global survival-time leaderboard</li></ul>
+  <h2>FAQ</h2>
+  <h3>Is there a way to shoot?</h3><p>No — Survival Danmaku is about dodging only. Your score is the time you survive.</p><h3>Any tips?</h3><p>Watch the gaps, not the bullets, and use focus mode for tight spots.</p><h3>Is Survival Danmaku free?</h3><p>Yes. Survival Danmaku is completely free to play in your browser on desktop and mobile — no download, no install, no account needed.</p><h3>Is there a leaderboard?</h3><p>Yes. Every score is checked by our server against the real time played, so the board only shows real runs.</p>
+  <h2>More games like Survival Danmaku</h2>
+  <ul class="nk-guide-more"><li><a href="/game.html"><img src="/covers/void-survivors.jpg" alt="" loading="lazy" width="96" height="54"><span>Void Survivors</span></a></li><li><a href="/games/astro-rampage/"><img src="/covers/astro-rampage.jpg" alt="" loading="lazy" width="96" height="54"><span>Astro Rampage</span></a></li><li><a href="/up-or-lose.html"><img src="/covers/up-or-lose.jpg" alt="" loading="lazy" width="96" height="54"><span>Up or Lose</span></a></li></ul>
+  <p class="nk-guide-foot"><a href="/">← All free games on Nikolympia</a> · <a href="/leaderboards.html">Leaderboards</a></p>
+</article>
+<!-- nk-guide:end -->
 </body>
 </html>

@@ -15,8 +15,15 @@
   <link rel="stylesheet" href="../nk-arcade.css">
   <script type="importmap">{"imports":{"three":"../lib3d/three.module.min.js"}}</script>
   <link rel="modulepreload" href="../nk3d.js">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Stack Storm","url":"https://nikolympiagames.com/games/stack-storm/","description":"Modern falling-block puzzle: hold, ghost, T-spins, combos, Marathon, Blitz and Storm modes. Global leaderboard.","gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Nikolympia Games"}}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6748990540318826" crossorigin="anonymous"></script>
+  <!-- nk-ld:start -->
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "Stack Storm", "url": "https://nikolympiagames.com/games/stack-storm/", "description": "Stack Storm is a modern falling-block puzzle game done right: hold piece, ghost preview, T-spins, combos and back-to-back bonuses. Play endless Marathon, a two-minute Blitz, or Storm mode where garbage rows rise from below.", "genre": "Falling-block puzzle", "image": "https://nikolympiagames.com/covers/stack-storm.jpg", "gamePlatform": ["Web browser", "Desktop", "Mobile"], "applicationCategory": "Game", "operatingSystem": "Any", "playMode": "SinglePlayer", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD", "availability": "https://schema.org/InStock"}, "author": {"@type": "Organization", "name": "Nikolympia Games", "url": "https://nikolympiagames.com"}, "publisher": {"@type": "Organization", "name": "Nikolympia Games", "url": "https://nikolympiagames.com"}}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Games", "item": "https://nikolympiagames.com/"}, {"@type": "ListItem", "position": 2, "name": "Stack Storm", "item": "https://nikolympiagames.com/games/stack-storm/"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is a T-spin?", "acceptedAnswer": {"@type": "Answer", "text": "Rotating a T piece into a tight slot right before it locks. Clearing lines with a T-spin is worth far more than a normal clear."}}, {"@type": "Question", "name": "Which mode is best for a high score?", "acceptedAnswer": {"@type": "Answer", "text": "Storm gives ×1.5 score, Marathon lets you play the longest."}}, {"@type": "Question", "name": "Is Stack Storm free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Stack Storm is completely free to play in your browser on desktop and mobile — no download, no install, no account needed."}}, {"@type": "Question", "name": "Is there a leaderboard?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Every score is checked by our server against the real time played, so the board only shows real runs."}}]}</script>
+  <!-- nk-ld:end -->
+  <link rel="stylesheet" href="../../nk-guide.css">
+  <script src="../../nk-guide.js" defer></script>
+  <link rel="manifest" href="/manifest.webmanifest">
 </head>
 <body>
   <div id="nk-root"></div>
@@ -25,7 +32,28 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="../../firebase-config.js"></script>
   <script src="../../nk-scores.js"></script>
+  <script src="../../nk-ads.js"></script>
   <script src="../nk-arcade.js"></script>
   <script type="module" src="game.js"></script>
+<!-- nk-guide:start -->
+<article class="nk-guide" id="nk-guide" aria-labelledby="nk-guide-title">
+  <button type="button" class="nk-guide-close" aria-label="Close guide" data-nk-guide-close>&times;</button>
+  <nav class="nk-guide-crumbs" aria-label="Breadcrumb"><a href="/">Games</a> › <a href="/#games">Puzzle</a> › <span>Stack Storm</span></nav>
+  <h1 id="nk-guide-title">Stack Storm — play free online</h1>
+  <p class="nk-guide-meta">Falling-block puzzle · Free · Browser (desktop &amp; mobile) · By Nikolympia Games</p>
+  <p>Stack Storm is a modern falling-block puzzle game done right: hold piece, ghost preview, T-spins, combos and back-to-back bonuses. Play endless Marathon, a two-minute Blitz, or Storm mode where garbage rows rise from below.</p>
+  <h2>How to play Stack Storm</h2>
+  <ul><li>Clear lines by filling rows. 1/2/3/4 lines = <b>100/300/500/800</b> × level.</li><li><b>Combo</b>: clear on consecutive pieces for +50 × combo × level.</li><li><b>T-Spin</b>: rotate a T into a tight slot to clear — huge points. <b>Back-to-back</b> Tetrises/T-spins = ×1.5.</li><li><b>Perfect clear</b> (empty board) = +3000 × level.</li><li><b>Hold</b> (C / Shift) saves a piece for later. The faint <b>ghost</b> shows where it lands.</li><li><b>Storm</b> mode: a garbage row pushes up every few seconds. Clear fast!</li></ul>
+  <h2>Controls</h2>
+  <p>← → move · ↓ soft drop · Space hard drop · ↑/X rotate · Z rotate back · C/Shift hold</p>
+  <h2>Features</h2>
+  <ul><li>Marathon mode — Endless. Speed up every 10 lines.</li><li>Blitz mode — 2 minutes. Max score.</li><li>Storm mode — Garbage rises from below. ×1.5 score.</li><li>Global leaderboard verified by our score server</li><li>Earn XP toward your Nikolympia player level</li></ul>
+  <h2>FAQ</h2>
+  <h3>What is a T-spin?</h3><p>Rotating a T piece into a tight slot right before it locks. Clearing lines with a T-spin is worth far more than a normal clear.</p><h3>Which mode is best for a high score?</h3><p>Storm gives ×1.5 score, Marathon lets you play the longest.</p><h3>Is Stack Storm free?</h3><p>Yes. Stack Storm is completely free to play in your browser on desktop and mobile — no download, no install, no account needed.</p><h3>Is there a leaderboard?</h3><p>Yes. Every score is checked by our server against the real time played, so the board only shows real runs.</p>
+  <h2>More games like Stack Storm</h2>
+  <ul class="nk-guide-more"><li><a href="/games/fusion-2048/"><img src="/covers/fusion-2048.jpg" alt="" loading="lazy" width="96" height="54"><span>Fusion 2048</span></a></li><li><a href="/games/neon-serpent/"><img src="/covers/neon-serpent.jpg" alt="" loading="lazy" width="96" height="54"><span>Neon Serpent</span></a></li><li><a href="/games/shatter-break/"><img src="/covers/shatter-break.jpg" alt="" loading="lazy" width="96" height="54"><span>Shatter Break</span></a></li></ul>
+  <p class="nk-guide-foot"><a href="/">← All free games on Nikolympia</a> · <a href="/leaderboards.html">Leaderboards</a></p>
+</article>
+<!-- nk-guide:end -->
 </body>
 </html>

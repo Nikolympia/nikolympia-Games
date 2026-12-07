@@ -15,8 +15,15 @@
   <link rel="stylesheet" href="../nk-arcade.css">
   <script type="importmap">{"imports":{"three":"../lib3d/three.module.min.js"}}</script>
   <link rel="modulepreload" href="../nk3d.js">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Shatter Break","url":"https://nikolympiagames.com/games/shatter-break/","description":"Brick breaker with lasers, fireballs, multiball, TNT bricks and a boss every 5 stages. Global leaderboard.","gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Nikolympia Games"}}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6748990540318826" crossorigin="anonymous"></script>
+  <!-- nk-ld:start -->
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "Shatter Break", "url": "https://nikolympiagames.com/games/shatter-break/", "description": "Shatter Break is a fast brick breaker with lasers, multiball, fireballs, exploding TNT bricks and a boss fight every fifth stage. Chain hits without touching the paddle to build a score multiplier.", "genre": "Brick breaker", "image": "https://nikolympiagames.com/covers/shatter-break.jpg", "gamePlatform": ["Web browser", "Desktop", "Mobile"], "applicationCategory": "Game", "operatingSystem": "Any", "playMode": "SinglePlayer", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD", "availability": "https://schema.org/InStock"}, "author": {"@type": "Organization", "name": "Nikolympia Games", "url": "https://nikolympiagames.com"}, "publisher": {"@type": "Organization", "name": "Nikolympia Games", "url": "https://nikolympiagames.com"}}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Games", "item": "https://nikolympiagames.com/"}, {"@type": "ListItem", "position": 2, "name": "Shatter Break", "item": "https://nikolympiagames.com/games/shatter-break/"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I beat the boss?", "acceptedAnswer": {"@type": "Answer", "text": "Hit its glowing core repeatedly. Lasers and multiball make the fight much shorter."}}, {"@type": "Question", "name": "Which capsules should I avoid?", "acceptedAnswer": {"@type": "Answer", "text": "The red shrink and speed capsules make the paddle smaller or the ball faster."}}, {"@type": "Question", "name": "Is Shatter Break free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Shatter Break is completely free to play in your browser on desktop and mobile — no download, no install, no account needed."}}, {"@type": "Question", "name": "Is there a leaderboard?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Every score is checked by our server against the real time played, so the board only shows real runs."}}]}</script>
+  <!-- nk-ld:end -->
+  <link rel="stylesheet" href="../../nk-guide.css">
+  <script src="../../nk-guide.js" defer></script>
+  <link rel="manifest" href="/manifest.webmanifest">
 </head>
 <body>
   <div id="nk-root"></div>
@@ -25,7 +32,28 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="../../firebase-config.js"></script>
   <script src="../../nk-scores.js"></script>
+  <script src="../../nk-ads.js"></script>
   <script src="../nk-arcade.js"></script>
   <script type="module" src="game.js"></script>
+<!-- nk-guide:start -->
+<article class="nk-guide" id="nk-guide" aria-labelledby="nk-guide-title">
+  <button type="button" class="nk-guide-close" aria-label="Close guide" data-nk-guide-close>&times;</button>
+  <nav class="nk-guide-crumbs" aria-label="Breadcrumb"><a href="/">Games</a> › <a href="/#games">Arcade</a> › <span>Shatter Break</span></nav>
+  <h1 id="nk-guide-title">Shatter Break — play free online</h1>
+  <p class="nk-guide-meta">Brick breaker · Free · Browser (desktop &amp; mobile) · By Nikolympia Games</p>
+  <p>Shatter Break is a fast brick breaker with lasers, multiball, fireballs, exploding TNT bricks and a boss fight every fifth stage. Chain hits without touching the paddle to build a score multiplier.</p>
+  <h2>How to play Shatter Break</h2>
+  <ul><li>Keep the ball alive and clear every <b>breakable brick</b> to advance. You have <b>3 lives</b>.</li><li>Hit several bricks in a row without touching the paddle to build a <b>chain multiplier</b>.</li><li><b>Bricks</b>: tough ones take several hits, <b>steel</b> is unbreakable, <b>TNT</b> explodes its neighbours, <b>gold</b> drops coins.</li><li>Catch capsules: <b>M</b> multiball, <b>W</b> wide paddle, <b>L</b> lasers, <b>F</b> fireball, <b>S</b> slow, <b>C</b> catch, <b>+</b> extra life. Avoid the red <b>shrink</b> and <b>speed</b> ones!</li><li>Every <b>5th stage</b> is a boss. Hit its core until the HP bar drains — and dodge its shots.</li></ul>
+  <h2>Controls</h2>
+  <p>Mouse / touch / ← → to move · Click / Space to launch &amp; fire lasers · P pause</p>
+  <h2>Features</h2>
+  <ul><li>Global leaderboard verified by our score server</li><li>Earn XP toward your Nikolympia player level</li></ul>
+  <h2>FAQ</h2>
+  <h3>How do I beat the boss?</h3><p>Hit its glowing core repeatedly. Lasers and multiball make the fight much shorter.</p><h3>Which capsules should I avoid?</h3><p>The red shrink and speed capsules make the paddle smaller or the ball faster.</p><h3>Is Shatter Break free?</h3><p>Yes. Shatter Break is completely free to play in your browser on desktop and mobile — no download, no install, no account needed.</p><h3>Is there a leaderboard?</h3><p>Yes. Every score is checked by our server against the real time played, so the board only shows real runs.</p>
+  <h2>More games like Shatter Break</h2>
+  <ul class="nk-guide-more"><li><a href="/games/neon-serpent/"><img src="/covers/neon-serpent.jpg" alt="" loading="lazy" width="96" height="54"><span>Neon Serpent</span></a></li><li><a href="/games/astro-rampage/"><img src="/covers/astro-rampage.jpg" alt="" loading="lazy" width="96" height="54"><span>Astro Rampage</span></a></li><li><a href="/games/stack-storm/"><img src="/covers/stack-storm.jpg" alt="" loading="lazy" width="96" height="54"><span>Stack Storm</span></a></li></ul>
+  <p class="nk-guide-foot"><a href="/">← All free games on Nikolympia</a> · <a href="/leaderboards.html">Leaderboards</a></p>
+</article>
+<!-- nk-guide:end -->
 </body>
 </html>

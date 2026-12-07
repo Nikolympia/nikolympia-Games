@@ -20,6 +20,8 @@
   {"@context":"https://schema.org","@type":"WebSite","name":"Nikolympia Games","alternateName":"Nikolympia Game Hub","url":"https://nikolympiagames.com/","description":"Game hub for free browser games with live global leaderboards. Play now in your browser — no install."}
   </script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6748990540318826" crossorigin="anonymous"></script>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
 </head>
 <body>
 
@@ -185,6 +187,7 @@
 
   <section class="section section-coming" aria-label="Coming soon">
     <div class="section-inner">
+      <div class="weekly-challenge" id="weekly-challenge" aria-live="polite"></div>
       <h2 class="section-title section-title-sub">Coming soon</h2>
       <p class="coming-lead">Next drops brewing — check back or sign in so you don’t miss a launch.</p>
       <div class="coming-soon-row" id="coming-soon-inner"></div>
@@ -206,7 +209,7 @@
         </div>
         <div class="faq-item">
           <dt>Are leaderboards real?</dt>
-          <dd>Yes — every game has one. Scores are submitted to our database (Google Firebase). We discourage cheating and can remove abusive or impossible entries.</dd>
+          <dd>Yes — every game has one. Every score is checked by our own score server against the real time you played, so fake or impossible scores are rejected automatically. Coins, unlocks and levels are kept on the server too.</dd>
         </div>
         <div class="faq-item">
           <dt>What are XP and levels?</dt>

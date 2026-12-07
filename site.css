@@ -824,3 +824,26 @@ img{max-width:100%;display:block}
   .game-card-pitch{display:none}
   .game-card-tags .game-tag:nth-child(n+3){display:none}
 }
+
+/* ── Weekly challenge + card stats ── */
+.game-card-stats{font-size:.78rem;color:#8fa3ad;margin:.2rem 0 .35rem;min-height:1em}
+.weekly-challenge{display:grid;grid-template-columns:minmax(220px,360px) 1fr;gap:22px;align-items:center;margin:0 0 34px;padding:18px;border-radius:18px;
+  background:linear-gradient(135deg,rgba(255,196,64,.10),rgba(94,242,214,.06));border:1px solid rgba(255,196,64,.28)}
+.weekly-challenge:empty{display:none}
+.wk-cover img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;border-radius:12px;display:block}
+.wk-kicker{font-size:.75rem;letter-spacing:.14em;text-transform:uppercase;color:#ffc440;font-weight:700;margin:0}
+.wk-body h3{font-size:1.5rem;margin:.15em 0 .2em;color:#fff}
+.wk-time{color:#b8c7ce;font-size:.9rem;margin:0 0 .6em}
+.wk-board{list-style:none;padding:0;margin:0 0 .6em;display:grid;gap:4px;max-width:420px}
+.wk-board li{display:flex;gap:10px;align-items:center;background:rgba(0,0,0,.25);border-radius:8px;padding:5px 10px;font-size:.9rem}
+.wk-rank{width:1.4em;color:#ffc440;font-weight:800}
+.wk-name{flex:1;color:#e8f1f4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-board b{color:#fff;font-variant-numeric:tabular-nums}
+.wk-last{font-size:.85rem;color:#b8c7ce;margin:.2em 0 .8em}
+.wk-dim{color:#8fa3ad;font-size:.9rem}
+.wk-play{display:inline-block;text-decoration:none}
+@media (max-width:720px){.weekly-challenge{grid-template-columns:1fr}}
+
+.nav-install-btn{margin-right:8px;padding:7px 12px;border-radius:999px;border:1px solid rgba(94,234,212,.45);background:transparent;color:#5eead4;font:600 13px/1 inherit;cursor:pointer}
+.nav-install-btn:hover{background:rgba(94,234,212,.1)}
+@media (max-width:640px){.nav-install-btn{display:none}}

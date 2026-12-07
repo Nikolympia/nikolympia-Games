@@ -104,8 +104,20 @@
     },
   };
   global.NKProfile = NKProfile;
+  // installable app + faster repeat visits (https only)
+  try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {}); } catch (_) {}
   // every page that loads this file shows the server's level
   if (global.document) setTimeout(() => { NKProfile.sync(); }, 300);
+
+  /** Play counts + ratings for every game, and voting (one vote per connection per game). */
+  const NKStats = {
+    _p: null,
+    all(force) { if (!this._p || force) this._p = call('/stats').then((d) => (d.ok ? d.games : {})).catch(() => ({})); return this._p; },
+    async vote(game, v) { try { const d = await call('/vote', { game, v }); this._p = null; return d; } catch (_) { return { ok: false }; } },
+    weekly(game) { return call('/weekly' + (game ? '?game=' + encodeURIComponent(game) : '')).catch(() => ({ ok: false })); },
+    fmt(n) { n = Number(n) || 0; return n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K' : String(n); },
+  };
+  global.NKStats = NKStats;
 
   global.NKScores = { startRun, submit, board, tops, hasTicket: (g) => !!tickets[g], ticket: (g) => tickets[g] || Promise.resolve(null) };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -5,8 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
   <title>Void Survivors</title>
+  <meta name="description" content="Void Survivors is a free survival roguelike you play right in your browser. Waves of enemies pour in from every side while you level up, pick new weapons a">
   <link rel="stylesheet" href="style.css">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6748990540318826" crossorigin="anonymous"></script>
+  <!-- nk-ld:start -->
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "Void Survivors", "url": "https://nikolympiagames.com/game.html", "description": "Void Survivors is a free survival roguelike you play right in your browser. Waves of enemies pour in from every side while you level up, pick new weapons and evolve them into stronger forms. Every tenth level a boss arrives, and the longer you last the crazier the screen gets.", "genre": "Survival roguelike", "image": "https://nikolympiagames.com/covers/void-survivors.jpg", "gamePlatform": ["Web browser", "Desktop", "Mobile"], "applicationCategory": "Game", "operatingSystem": "Any", "playMode": "SinglePlayer", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD", "availability": "https://schema.org/InStock"}, "author": {"@type": "Organization", "name": "Nikolympia Games", "url": "https://nikolympiagames.com"}, "publisher": {"@type": "Organization", "name": "Nikolympia Games", "url": "https://nikolympiagames.com"}}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Games", "item": "https://nikolympiagames.com/"}, {"@type": "ListItem", "position": 2, "name": "Void Survivors", "item": "https://nikolympiagames.com/game.html"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I get a high score?", "acceptedAnswer": {"@type": "Answer", "text": "Your score is kills plus ten points per second survived. Focus on surviving: area weapons and movement speed upgrades help the most."}}, {"@type": "Question", "name": "Do my coins save?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Coins and shop upgrades are stored on our server, so they stay safe and follow your account if you sign in."}}, {"@type": "Question", "name": "Is Void Survivors free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Void Survivors is completely free to play in your browser on desktop and mobile — no download, no install, no account needed."}}, {"@type": "Question", "name": "Is there a leaderboard?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Every score is checked by our server against the real time played, so the board only shows real runs."}}]}</script>
+  <!-- nk-ld:end -->
+  <link rel="stylesheet" href="nk-guide.css">
+  <script src="nk-guide.js" defer></script>
+  <link rel="manifest" href="/manifest.webmanifest">
 </head>
 <body>
   <div id="game-container">
@@ -112,9 +121,30 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="firebase-config.js"></script>
   <script src="nk-scores.js"></script>
+  <script src="nk-ads.js"></script>
   <script src="cloud-game-save.js"></script>
   <script src="game.js"></script>
   <script type="importmap">{"imports":{"three":"./games/lib3d/three.module.min.js"}}</script>
   <script type="module" src="void3d.js"></script>
+<!-- nk-guide:start -->
+<article class="nk-guide" id="nk-guide" aria-labelledby="nk-guide-title">
+  <button type="button" class="nk-guide-close" aria-label="Close guide" data-nk-guide-close>&times;</button>
+  <nav class="nk-guide-crumbs" aria-label="Breadcrumb"><a href="/">Games</a> › <a href="/#games">Action</a> › <span>Void Survivors</span></nav>
+  <h1 id="nk-guide-title">Void Survivors — play free online</h1>
+  <p class="nk-guide-meta">Survival roguelike · Free · Browser (desktop &amp; mobile) · By Nikolympia Games</p>
+  <p>Void Survivors is a free survival roguelike you play right in your browser. Waves of enemies pour in from every side while you level up, pick new weapons and evolve them into stronger forms. Every tenth level a boss arrives, and the longer you last the crazier the screen gets.</p>
+  <h2>How to play Void Survivors</h2>
+  <ul><li>Move to dodge enemies — your weapons fire on their own.</li><li>Pick up the XP gems enemies drop to level up, then choose a new weapon or an upgrade.</li><li>Max out a weapon and combine it with the right item to <b>evolve</b> it into a much stronger version.</li><li>A <b>boss</b> appears every 10 levels. Beat it for a big reward chest.</li><li>Coins you earn are kept between runs: spend them in the shop on permanent upgrades (health, damage, speed, XP, range, starting level).</li></ul>
+  <h2>Controls</h2>
+  <p>WASD or arrow keys to move · Touch: drag anywhere to move · P or Esc to pause</p>
+  <h2>Features</h2>
+  <ul><li>Dozens of weapons and evolutions</li><li>Boss fight every 10 levels</li><li>Permanent upgrades bought with coins you earn in runs</li><li>Several characters with their own starting weapon</li><li>Global leaderboard verified by our score server</li></ul>
+  <h2>FAQ</h2>
+  <h3>How do I get a high score?</h3><p>Your score is kills plus ten points per second survived. Focus on surviving: area weapons and movement speed upgrades help the most.</p><h3>Do my coins save?</h3><p>Yes. Coins and shop upgrades are stored on our server, so they stay safe and follow your account if you sign in.</p><h3>Is Void Survivors free?</h3><p>Yes. Void Survivors is completely free to play in your browser on desktop and mobile — no download, no install, no account needed.</p><h3>Is there a leaderboard?</h3><p>Yes. Every score is checked by our server against the real time played, so the board only shows real runs.</p>
+  <h2>More games like Void Survivors</h2>
+  <ul class="nk-guide-more"><li><a href="/games/astro-rampage/"><img src="/covers/astro-rampage.jpg" alt="" loading="lazy" width="96" height="54"><span>Astro Rampage</span></a></li><li><a href="/bullet-hell/"><img src="/covers/survival-danmaku.jpg" alt="" loading="lazy" width="96" height="54"><span>Survival Danmaku</span></a></li><li><a href="/games/crypt-delver/"><img src="/covers/crypt-delver.jpg" alt="" loading="lazy" width="96" height="54"><span>Crypt Delver</span></a></li></ul>
+  <p class="nk-guide-foot"><a href="/">← All free games on Nikolympia</a> · <a href="/leaderboards.html">Leaderboards</a></p>
+</article>
+<!-- nk-guide:end -->
 </body>
 </html>

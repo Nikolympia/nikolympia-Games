@@ -9,3 +9,4 @@ package.json
 package-lock.json
 firestore.rules.txt
 database.rules.json
+scripts

@@ -17,6 +17,16 @@
     'neon-serpent', 'stack-storm', 'shatter-break', 'astro-rampage',
     'pulse-runner', 'fusion-2048', 'last-bastion', 'crypt-delver',
   ];
+  // Every game on the site, for the "Play next" suggestions at game over.
+  const SITE_GAMES = {
+    'neon-serpent': ['Neon Serpent', '/games/neon-serpent/', 'arcade'], 'stack-storm': ['Stack Storm', '/games/stack-storm/', 'puzzle'],
+    'shatter-break': ['Shatter Break', '/games/shatter-break/', 'arcade'], 'astro-rampage': ['Astro Rampage', '/games/astro-rampage/', 'action'],
+    'pulse-runner': ['Pulse Runner', '/games/pulse-runner/', 'arcade'], 'fusion-2048': ['Fusion 2048', '/games/fusion-2048/', 'puzzle'],
+    'last-bastion': ['Last Bastion', '/games/last-bastion/', 'strategy'], 'crypt-delver': ['Crypt Delver', '/games/crypt-delver/', 'strategy'],
+    'void-survivors': ['Void Survivors', '/game.html', 'action'], 'up-or-lose': ['Up or Lose', '/up-or-lose.html', 'arcade'],
+    'survival-danmaku': ['Survival Danmaku', '/bullet-hell/', 'action'], 'nikolympia-strike': ['Nikolympia Strike', '/games/strike/', 'action'],
+    'ascension-protocol': ['Ascension Protocol', '/ascension.html', 'strategy'],
+  };
   function todayKey() { return new Date().toISOString().slice(0, 10); }
   function dailyFeatured() {
     const d = todayKey();
@@ -332,6 +342,7 @@
         <div class="nk-top-hud" id="nk-hud"></div>
         <div class="nk-top-actions">
           <span class="nk-lv" id="nk-lv" title="Your Nikolympia level"></span>
+          <button class="nk-icon-btn" id="nk-fs" title="Fullscreen (F11)" aria-label="Fullscreen">&#x26F6;</button>
           <button class="nk-icon-btn" id="nk-mute" title="Sound (M)"></button>
           <button class="nk-icon-btn" id="nk-pause-btn" title="Pause (P / Esc)">&#10074;&#10074;</button>
         </div>
@@ -389,11 +400,17 @@
             <div class="nk-stats" id="nk-stats"></div>
             <div class="nk-xp" id="nk-xp"></div>
             <p class="nk-submit" id="nk-submit"></p>
+            <div class="nk-rate" id="nk-rate"><span>Enjoying it?</span>
+              <button class="nk-rate-btn" data-v="1" aria-label="I like this game">&#128077; <b id="nk-up">·</b></button>
+              <button class="nk-rate-btn" data-v="-1" aria-label="I don't like this game">&#128078;</button>
+              <button class="nk-rate-btn nk-share" id="nk-share" aria-label="Share your score">&#128279; Share</button>
+            </div>
             <div class="nk-over-btns">
               <button class="nk-btn nk-btn-main" id="nk-again">Play again</button>
               <button class="nk-btn nk-btn-ghost" id="nk-menu-btn">Menu</button>
             </div>
             <p class="nk-hint">Enter / R — again · Esc — menu</p>
+            <div class="nk-next" id="nk-next"></div>
           </div>
         </section>
         <div class="nk-toasts" id="nk-toasts"></div>
@@ -641,6 +658,7 @@
       if (!A.ready3d) { A.pendingStart = true; return; }
       if (A.state === 'playing' || A.state === 'paused') A.quitSave('restart');
       quitSavedAt = -1;
+      if (global.NKAds && A.state === 'over') global.NKAds.between('replay_' + GID);
       if (global.NKScores) global.NKScores.startRun(GID);
       const nm = sanitizeName($('#nk-name').value);
       if (nm) lsSet('nk_player_name', nm);
@@ -726,6 +744,8 @@
       if (isBest && score > 0) A.sfx('win'); else A.sfx('lose');
       setTimeout(() => { show('over'); $('#nk-again').focus({ preventScroll: true }); }, o.delay != null ? o.delay : 650);
       submitScore(score, seconds, o.text);
+      lastShare = `I scored ${unit(score)} in ${cfg.title} — can you beat me?`;
+      paintVote(); renderNext();
       if (g.plays >= 10) A.unlock('veteran');
     };
 
@@ -808,6 +828,47 @@
     A.dropLayer = function (key) { delete layers[key]; };
 
     // ── Buttons ──
+    // ── Fullscreen, rating, share, play next ──
+    const SITE_ID = SITE_GAMES[id] ? id : String(id || '').replace(/_/g, '-');
+    function toggleFs() {
+      try {
+        if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        else { const el = document.documentElement; (el.requestFullscreen || el.webkitRequestFullscreen).call(el); }
+      } catch (_) {}
+    }
+    const fsBtn = $('#nk-fs');
+    if (fsBtn) { if (!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) fsBtn.style.display = 'none'; fsBtn.addEventListener('click', toggleFs); }
+    const voteKey = 'nk_vote_' + GID;
+    function paintVote() {
+      const mine = Number(lsGet(voteKey, 0)) || 0;
+      root.querySelectorAll('.nk-rate-btn[data-v]').forEach((b) => b.classList.toggle('nk-on', Number(b.dataset.v) === mine));
+      if (global.NKStats) global.NKStats.all().then((all) => { const st = all[GID]; if (st && $('#nk-up')) $('#nk-up').textContent = global.NKStats.fmt(st.up); });
+    }
+    root.querySelectorAll('.nk-rate-btn[data-v]').forEach((b) => b.addEventListener('click', async () => {
+      const cur = Number(lsGet(voteKey, 0)) || 0, v = Number(b.dataset.v) === cur ? 0 : Number(b.dataset.v);
+      lsSet(voteKey, v); paintVote();
+      if (global.NKStats) { const d = await global.NKStats.vote(GID, v); if (d && d.ok && $('#nk-up')) $('#nk-up').textContent = global.NKStats.fmt(d.up); }
+      if (v === 1) A.toast('&#128077; Thanks! Your vote helps other players find this game.');
+    }));
+    let lastShare = '';
+    $('#nk-share').addEventListener('click', async () => {
+      const url = location.origin + location.pathname;
+      const data = { title: cfg.title, text: lastShare || ('Play ' + cfg.title + ' free on Nikolympia Games'), url };
+      try {
+        if (navigator.share) { await navigator.share(data); return; }
+        await navigator.clipboard.writeText(data.text + ' ' + url);
+        A.toast('&#128279; Link copied — send it to a friend!');
+      } catch (_) {}
+    });
+    function renderNext() {
+      const el = $('#nk-next'); if (!el) return;
+      const mine = SITE_GAMES[SITE_ID], ids = Object.keys(SITE_GAMES).filter((k) => k !== SITE_ID);
+      const same = ids.filter((k) => mine && SITE_GAMES[k][2] === mine[2]), other = ids.filter((k) => !same.includes(k));
+      const day = new Date().getDate(), pick = [...same, ...other.slice(day % Math.max(1, other.length)), ...other].filter((v, i, a) => a.indexOf(v) === i).slice(0, 3);
+      el.innerHTML = '<p class="nk-next-h">Play next</p><div class="nk-next-row">' + pick.map((k) =>
+        `<a class="nk-next-card" href="${SITE_GAMES[k][1]}"><img src="/covers/${k}.jpg" alt="" loading="lazy"><span>${esc(SITE_GAMES[k][0])}</span></a>`).join('') + '</div>';
+    }
+
     function toggleMute() {
       muted = !muted; lsSet('nk_muted', muted);
       $('#nk-mute').innerHTML = muted ? '&#128263;' : '&#128266;';

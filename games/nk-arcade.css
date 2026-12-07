@@ -129,3 +129,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 .nk-load3d.done{opacity:0;pointer-events:none}
 
 .nk-btn-main.nk-loading{opacity:1;cursor:wait;background:linear-gradient(90deg,var(--nk-accent,#2ec4b6) var(--nk-load,0%),rgba(255,255,255,.12) var(--nk-load,0%));color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+
+/* rating, share, play next */
+.nk-rate{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.5rem;margin:.6rem 0 .2rem;font-size:.85rem;color:#9fb3bd}
+.nk-rate-btn{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e8f1f4;border-radius:999px;padding:.35rem .75rem;font:inherit;cursor:pointer}
+.nk-rate-btn:hover{background:rgba(255,255,255,.1)}
+.nk-rate-btn.nk-on{border-color:#5ef2d6;background:rgba(94,242,214,.16);color:#5ef2d6}
+.nk-next{margin-top:1rem;border-top:1px solid rgba(255,255,255,.08);padding-top:.8rem}
+.nk-next-h{font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:#8fa3ad;margin-bottom:.5rem}
+.nk-next-row{display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap}
+.nk-next-card{display:flex;flex-direction:column;gap:.3rem;width:118px;text-decoration:none;color:#e8f1f4;font-size:.78rem;font-weight:600}
+.nk-next-card img{width:118px;height:66px;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,.1)}
+.nk-next-card:hover img{border-color:#5ef2d6}

@@ -15,8 +15,15 @@
   <link rel="stylesheet" href="../nk-arcade.css">
   <script type="importmap">{"imports":{"three":"../lib3d/three.module.min.js"}}</script>
   <link rel="modulepreload" href="../nk3d.js">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"VideoGame","name":"Pulse Runner","url":"https://nikolympiagames.com/games/pulse-runner/","description":"Endless neon runner: double jump, slide, stomp drones, five biomes, missions and unlockable skins.","gamePlatform":"Web browser","applicationCategory":"Game","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"publisher":{"@type":"Organization","name":"Nikolympia Games"}}</script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6748990540318826" crossorigin="anonymous"></script>
+  <!-- nk-ld:start -->
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "Pulse Runner", "url": "https://nikolympiagames.com/games/pulse-runner/", "description": "Pulse Runner is an endless neon runner. Jump, double jump and slide through spikes, pits and barriers, stomp drones for bonus points, and finish three missions every run. Every 1,000 metres you reach a new biome and the speed goes up. Coins you collect unlock runner skins.", "genre": "Endless runner", "image": "https://nikolympiagames.com/covers/pulse-runner.jpg", "gamePlatform": ["Web browser", "Desktop", "Mobile"], "applicationCategory": "Game", "operatingSystem": "Any", "playMode": "SinglePlayer", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD", "availability": "https://schema.org/InStock"}, "author": {"@type": "Organization", "name": "Nikolympia Games", "url": "https://nikolympiagames.com"}, "publisher": {"@type": "Organization", "name": "Nikolympia Games", "url": "https://nikolympiagames.com"}}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Games", "item": "https://nikolympiagames.com/"}, {"@type": "ListItem", "position": 2, "name": "Pulse Runner", "item": "https://nikolympiagames.com/games/pulse-runner/"}]}</script>
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I unlock skins?", "acceptedAnswer": {"@type": "Answer", "text": "Collect coins during runs. They are saved on our server and can be spent on skins in the menu."}}, {"@type": "Question", "name": "What are missions?", "acceptedAnswer": {"@type": "Answer", "text": "Three goals per run, like stomping drones or reaching a distance. Completing them gives big score bonuses."}}, {"@type": "Question", "name": "Is Pulse Runner free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Pulse Runner is completely free to play in your browser on desktop and mobile — no download, no install, no account needed."}}, {"@type": "Question", "name": "Is there a leaderboard?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Every score is checked by our server against the real time played, so the board only shows real runs."}}]}</script>
+  <!-- nk-ld:end -->
+  <link rel="stylesheet" href="../../nk-guide.css">
+  <script src="../../nk-guide.js" defer></script>
+  <link rel="manifest" href="/manifest.webmanifest">
 </head>
 <body>
   <div id="nk-root"></div>
@@ -25,7 +32,28 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="../../firebase-config.js"></script>
   <script src="../../nk-scores.js"></script>
+  <script src="../../nk-ads.js"></script>
   <script src="../nk-arcade.js"></script>
   <script type="module" src="game.js"></script>
+<!-- nk-guide:start -->
+<article class="nk-guide" id="nk-guide" aria-labelledby="nk-guide-title">
+  <button type="button" class="nk-guide-close" aria-label="Close guide" data-nk-guide-close>&times;</button>
+  <nav class="nk-guide-crumbs" aria-label="Breadcrumb"><a href="/">Games</a> › <a href="/#games">Arcade</a> › <span>Pulse Runner</span></nav>
+  <h1 id="nk-guide-title">Pulse Runner — play free online</h1>
+  <p class="nk-guide-meta">Endless runner · Free · Browser (desktop &amp; mobile) · By Nikolympia Games</p>
+  <p>Pulse Runner is an endless neon runner. Jump, double jump and slide through spikes, pits and barriers, stomp drones for bonus points, and finish three missions every run. Every 1,000 metres you reach a new biome and the speed goes up. Coins you collect unlock runner skins.</p>
+  <h2>How to play Pulse Runner</h2>
+  <ul><li>You run automatically. <b>Jump</b> over spikes and pits, <b>double jump</b> in mid-air, <b>slide</b> under barriers.</li><li>Land on top of a <b>drone</b> to stomp it for bonus points (and a free bounce).</li><li>Power-ups: <b>Magnet</b> pulls coins, <b>Shield</b> absorbs one hit, <b>×2</b> doubles points, <b>Jet</b> flies you over everything.</li><li>Every 1,000 m you enter a new <b>biome</b> and the speed goes up.</li><li>Finish the 3 <b>missions</b> each run for big bonuses. Coins are banked — spend them on <b>skins</b> in the menu.</li></ul>
+  <h2>Controls</h2>
+  <p>Space / ↑ / W = jump (twice = double jump) · ↓ / S = slide · Touch: right side jump, left side slide</p>
+  <h2>Features</h2>
+  <ul><li>Global leaderboard verified by our score server</li><li>Earn XP toward your Nikolympia player level</li></ul>
+  <h2>FAQ</h2>
+  <h3>How do I unlock skins?</h3><p>Collect coins during runs. They are saved on our server and can be spent on skins in the menu.</p><h3>What are missions?</h3><p>Three goals per run, like stomping drones or reaching a distance. Completing them gives big score bonuses.</p><h3>Is Pulse Runner free?</h3><p>Yes. Pulse Runner is completely free to play in your browser on desktop and mobile — no download, no install, no account needed.</p><h3>Is there a leaderboard?</h3><p>Yes. Every score is checked by our server against the real time played, so the board only shows real runs.</p>
+  <h2>More games like Pulse Runner</h2>
+  <ul class="nk-guide-more"><li><a href="/up-or-lose.html"><img src="/covers/up-or-lose.jpg" alt="" loading="lazy" width="96" height="54"><span>Up or Lose</span></a></li><li><a href="/games/neon-serpent/"><img src="/covers/neon-serpent.jpg" alt="" loading="lazy" width="96" height="54"><span>Neon Serpent</span></a></li><li><a href="/games/stack-storm/"><img src="/covers/stack-storm.jpg" alt="" loading="lazy" width="96" height="54"><span>Stack Storm</span></a></li></ul>
+  <p class="nk-guide-foot"><a href="/">← All free games on Nikolympia</a> · <a href="/leaderboards.html">Leaderboards</a></p>
+</article>
+<!-- nk-guide:end -->
 </body>
 </html>

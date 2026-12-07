@@ -76,6 +76,9 @@ export class ScoreBoard {
       this.sql.exec(`CREATE TABLE IF NOT EXISTS tickets (nonce TEXT PRIMARY KEY, best INTEGER, uses INTEGER, exp INTEGER)`);
       this.sql.exec(`CREATE TABLE IF NOT EXISTS bans (nkey TEXT PRIMARY KEY, at INTEGER)`);
       this.sql.exec(`CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)`);
+      this.sql.exec(`CREATE TABLE IF NOT EXISTS weekly (week TEXT, game TEXT, nkey TEXT, name TEXT, score INTEGER, at INTEGER, PRIMARY KEY (week, game, nkey))`);
+      this.sql.exec(`CREATE TABLE IF NOT EXISTS plays (game TEXT PRIMARY KEY, n INTEGER)`);
+      this.sql.exec(`CREATE TABLE IF NOT EXISTS votes (game TEXT, voter TEXT, v INTEGER, at INTEGER, PRIMARY KEY (game, voter))`);
       let secret = this.kv('secret');
       if (!secret) { secret = b64u(crypto.getRandomValues(new Uint8Array(32))); this.setKv('secret', secret); }
       this.key = await crypto.subtle.importKey('raw', unb64u(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
@@ -118,6 +121,9 @@ export class ScoreBoard {
         case '/api/score': return req.method === 'POST' ? await this.submit(body, ip) : json({ ok: false }, 405);
         case '/api/lb': return this.board(url.searchParams.get('game'), url.searchParams.get('limit'), ip);
         case '/api/tops': return this.tops(ip);
+        case '/api/weekly': return this.weekly(url.searchParams.get('game'), ip);
+        case '/api/stats': return this.stats(ip);
+        case '/api/vote': return req.method === 'POST' ? await this.vote(body, ip) : json({ ok: false }, 405);
         case '/api/admin': return req.method === 'POST' ? await this.admin(body, ip) : json({ ok: false }, 405);
         default: return json({ ok: false, error: 'not found' }, 404);
       }
@@ -132,6 +138,7 @@ export class ScoreBoard {
     const game = String(b.game || '');
     if (!GAMES[game]) return json({ ok: false, error: 'unknown game' }, 400);
     if (this.limited(ip, 'run', 40, 60_000)) return json({ ok: false, error: 'slow down' }, 429);
+    if (!this.limited(ip, 'play:' + game, 6, 60_000)) this.sql.exec('INSERT INTO plays (game, n) VALUES (?, 1) ON CONFLICT(game) DO UPDATE SET n = n + 1', game);
     const payload = b64u(enc.encode(JSON.stringify({ g: game, t: Date.now(), n: b64u(crypto.getRandomValues(new Uint8Array(12))) })));
     const sig = b64u(await crypto.subtle.sign('HMAC', this.key, enc.encode(payload)));
     // old tickets are swept occasionally
@@ -178,6 +185,10 @@ export class ScoreBoard {
     if (!prev) this.sql.exec('INSERT INTO scores (game, nkey, name, score, seconds, text, at, first) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', game, nkey, name, score, seconds, text, now, Math.min(tk.t, now));
     else if (score > prev.score) this.sql.exec('UPDATE scores SET name = ?, score = ?, seconds = ?, text = ?, at = ? WHERE game = ? AND nkey = ?', name, score, seconds, text, now, game, nkey);
     else best = prev.score;
+    const wk = weekKey(now);
+    const wprev = this.sql.exec('SELECT score FROM weekly WHERE week = ? AND game = ? AND nkey = ?', wk, game, nkey).toArray()[0];
+    if (!wprev) this.sql.exec('INSERT INTO weekly (week, game, nkey, name, score, at) VALUES (?, ?, ?, ?, ?, ?)', wk, game, nkey, name, score, now);
+    else if (score > wprev.score) this.sql.exec('UPDATE weekly SET name = ?, score = ?, at = ? WHERE week = ? AND game = ? AND nkey = ?', name, score, now, wk, game, nkey);
     this.cache.clear();
     const rank = this.sql.exec('SELECT COUNT(*) AS c FROM scores WHERE game = ? AND score > ?', game, best).toArray()[0].c + 1;
     // keep each board to a sane size
@@ -209,6 +220,46 @@ export class ScoreBoard {
     const out = { ok: true, tops };
     this.cache.set('tops', out);
     return json(out, 200, { 'cache-control': 'public, max-age=15' });
+  }
+
+  // ── weekly challenge: one featured game per week, board resets every Monday 00:00 UTC ──
+  weekly(game, ip) {
+    if (this.limited(ip, 'read', 120, 60_000)) return json({ ok: false, error: 'slow down' }, 429);
+    const now = Date.now(), wk = weekKey(now), featured = weeklyGame(wk);
+    const g = GAMES[game] ? game : featured;
+    const ck = 'wk:' + wk + ':' + g, hit = this.cache.get(ck);
+    if (hit) return json(hit, 200, { 'cache-control': 'public, max-age=15' });
+    const rows = this.sql.exec('SELECT name, score, at FROM weekly WHERE week = ? AND game = ? ORDER BY score DESC, at ASC LIMIT 20', wk, g).toArray();
+    const prevWk = weekKey(now - 7 * 86400_000);
+    const lastChamp = this.sql.exec('SELECT name, score FROM weekly WHERE week = ? AND game = ? ORDER BY score DESC, at ASC LIMIT 1', prevWk, weeklyGame(prevWk)).toArray()[0] || null;
+    const out = { ok: true, week: wk, featured, game: g, endsAt: weekEnd(now), rows, lastWeek: lastChamp ? { game: weeklyGame(prevWk), ...lastChamp } : null };
+    this.cache.set(ck, out);
+    return json(out, 200, { 'cache-control': 'public, max-age=15' });
+  }
+
+  // ── play counts + ratings (one vote per internet connection per game) ──
+  stats(ip) {
+    if (this.limited(ip, 'read', 120, 60_000)) return json({ ok: false, error: 'slow down' }, 429);
+    const hit = this.cache.get('stats');
+    if (hit && Date.now() - hit.at < 30_000) return json(hit.out, 200, { 'cache-control': 'public, max-age=30' });
+    const games = {};
+    for (const g of Object.keys(GAMES)) games[g] = { plays: 0, up: 0, down: 0 };
+    for (const r of this.sql.exec('SELECT game, n FROM plays').toArray()) if (games[r.game]) games[r.game].plays = r.n;
+    for (const r of this.sql.exec('SELECT game, SUM(v = 1) AS up, SUM(v = -1) AS down FROM votes GROUP BY game').toArray()) if (games[r.game]) { games[r.game].up = r.up || 0; games[r.game].down = r.down || 0; }
+    const out = { ok: true, games };
+    this.cache.set('stats', { at: Date.now(), out });
+    return json(out, 200, { 'cache-control': 'public, max-age=30' });
+  }
+  async vote(b, ip) {
+    if (this.limited(ip, 'vote', 20, 3600_000)) return json({ ok: false, error: 'slow down' }, 429);
+    const game = String(b.game || ''), v = Number(b.v);
+    if (!GAMES[game] || ![1, -1, 0].includes(v)) return json({ ok: false, error: 'bad vote' }, 400);
+    const voter = b64u(await crypto.subtle.sign('HMAC', this.key, enc.encode('vote:' + ip))).slice(0, 22);
+    if (v === 0) this.sql.exec('DELETE FROM votes WHERE game = ? AND voter = ?', game, voter);
+    else this.sql.exec('INSERT OR REPLACE INTO votes (game, voter, v, at) VALUES (?, ?, ?, ?)', game, voter, v, Date.now());
+    this.cache.delete('stats');
+    const r = this.sql.exec('SELECT SUM(v = 1) AS up, SUM(v = -1) AS down FROM votes WHERE game = ?', game).toArray()[0];
+    return json({ ok: true, up: r.up || 0, down: r.down || 0, mine: v });
   }
 
   // ── moderation ──────────────────────────────────────────────────────────
@@ -278,6 +329,13 @@ export class ScoreBoard {
     return this.importing;
   }
 }
+
+// Weeks start Monday 00:00 UTC. Key = the Monday's date.
+function weekStart(ms) { const d = new Date(ms); const day = (d.getUTCDay() + 6) % 7; return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day); }
+function weekKey(ms) { return new Date(weekStart(ms)).toISOString().slice(0, 10); }
+function weekEnd(ms) { return weekStart(ms) + 7 * 86400_000; }
+const WEEKLY_POOL = ['neon_serpent', 'stack_storm', 'pulse_runner', 'astro_rampage', 'fusion_2048', 'shatter_break', 'void_survivors', 'up_or_lose', 'danmaku_survival', 'last_bastion', 'crypt_delver'];
+function weeklyGame(wk) { let h = 0; for (const c of wk) h = (h * 31 + c.charCodeAt(0)) >>> 0; return WEEKLY_POOL[h % WEEKLY_POOL.length]; }
 
 async function fetchFirestoreTop(collection, limit) {
   const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT}/databases/(default)/documents:runQuery?key=${FIREBASE_WEB_KEY}`;

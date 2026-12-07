@@ -459,11 +459,53 @@ function renderHeroGames() {
     `<p class="hero-games-label">⭐ Featured today + new drops · tap a run</p><div class="hero-games-grid">${cards}</div>`;
 }
 
+// Hub game id -> score-server game id
+function nkServerId(id) { return ({ 'ascension-protocol': 'ascension', 'survival-danmaku': 'danmaku_survival', 'nikolympia-strike': 'strike' })[id] || String(id).replace(/-/g, '_'); }
+function nkHubId(gid) { return ({ ascension: 'ascension-protocol', danmaku_survival: 'survival-danmaku', strike: 'nikolympia-strike' })[gid] || String(gid).replace(/_/g, '-'); }
+
+/** Play counts and thumbs-up % on every game card (from the score server). */
+function paintCardStats() {
+  if (!window.NKStats) return;
+  NKStats.all().then((all) => {
+    document.querySelectorAll('[data-stats]').forEach((el) => {
+      const st = all[el.dataset.stats]; if (!st) return;
+      const votes = st.up + st.down, parts = [];
+      if (st.plays > 0) parts.push(`▶ ${NKStats.fmt(st.plays)} play${st.plays === 1 ? "" : "s"}`);
+      if (votes >= 3) parts.push(`👍 ${Math.round((st.up / votes) * 100)}%`);
+      el.textContent = parts.join(' · ');
+    });
+  });
+}
+
+function nkWeeklyUnit(gid, v) {
+  const b = (typeof HOME_LB_BOARDS !== 'undefined' ? HOME_LB_BOARDS : []).find((x) => String(x.col).replace(/_leaderboard$/, '') === gid);
+  return b && b.unit ? b.unit(Number(v) || 0) : (Number(v) || 0).toLocaleString() + ' pts';
+}
+/** Weekly challenge: one featured game, a board that resets every Monday (server-verified scores). */
+function renderWeeklyChallenge() {
+  const el = document.getElementById('weekly-challenge');
+  if (!el || !window.NKStats) return;
+  NKStats.weekly().then((d) => {
+    if (!d || !d.ok) { el.innerHTML = '<p class="wk-dim">Weekly challenge is loading — check back in a moment.</p>'; return; }
+    const g = (typeof GAMES_DB !== 'undefined' && GAMES_DB[nkHubId(d.game)]) || { name: d.game, url: '/', img: '' };
+    const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const rows = (d.rows || []).slice(0, 5).map((r, i) => `<li><span class="wk-rank">${i + 1}</span><span class="wk-name">${esc(r.name)}</span><b>${nkWeeklyUnit(d.game, r.score)}</b></li>`).join('');
+    const last = d.lastWeek ? `<p class="wk-last">Last week’s champion: <strong>${esc(d.lastWeek.name)}</strong> (${esc((GAMES_DB[nkHubId(d.lastWeek.game)] || {}).name || d.lastWeek.game)})</p>` : '';
+    el.innerHTML = `<a class="wk-cover" href="${g.url}" onclick="trackPlay('${g.id}')"><img src="${g.img}" alt="${esc(g.name)}" loading="lazy" width="480" height="270"></a>
+      <div class="wk-body"><p class="wk-kicker">🏆 Weekly challenge</p><h3>${esc(g.name)}</h3>
+      <p class="wk-time">Ends in <strong id="wk-left">…</strong> · the board resets every Monday</p>
+      ${rows ? `<ol class="wk-board">${rows}</ol>` : '<p class="wk-dim">No scores yet this week — the first run takes #1.</p>'}
+      ${last}<a class="btn-retention wk-play" href="${g.url}" onclick="trackPlay('${g.id}')">Play the challenge</a></div>`;
+    const tick = () => { const ms = d.endsAt - Date.now(), t = document.getElementById('wk-left'); if (!t) return; if (ms <= 0) { t.textContent = 'now'; return; }
+      const dd = Math.floor(ms / 86400000), hh = Math.floor(ms / 3600000) % 24, mm = Math.floor(ms / 60000) % 60; t.textContent = (dd ? dd + 'd ' : '') + hh + 'h ' + mm + 'm'; };
+    tick(); clearInterval(window.__wkTimer); window.__wkTimer = setInterval(tick, 30000);
+  });
+}
+
 function renderComingSoonRow() {
   const el = document.getElementById('coming-soon-inner');
   if (!el) return;
   el.innerHTML = `
-    <div class="coming-card"><span class="coming-ico" aria-hidden="true">🏆</span><div><strong>Weekly challenges</strong><span>Seeded runs · same board for everyone</span></div></div>
     <div class="coming-card"><span class="coming-ico" aria-hidden="true">⚔️</span><div><strong>Head-to-head</strong><span>Race a friend’s ghost in real time</span></div></div>
     <div class="coming-card"><span class="coming-ico" aria-hidden="true">🎨</span><div><strong>Arcade cosmetics</strong><span>Unlock themes with your player level</span></div></div>`;
 }
@@ -954,6 +996,7 @@ function renderAllGamesGrid() {
   allEl.innerHTML = list.length
     ? list.map((g, i) => renderGameCard(g, { cardIndex: i })).join('')
     : '<p class="games-empty">No games match that — try another filter.</p>';
+  paintCardStats();
 }
 
 // ─── ARCADE PROFILE (XP / level / achievements, written by games/nk-arcade.js) ───
@@ -1030,6 +1073,7 @@ function renderGameCard(game, opts = {}) {
       </div>
       <p class="game-card-pitch">${game.pitch || ''}</p>
       <div class="game-card-tags">${game.tags.map((t) => `<span class="game-tag${t === 'Action' ? ' action' : ''}">${t}</span>`).join('')}<span class="game-tag game-tag--time">${(game.sessionHint || '').split('·')[0].trim()}</span></div>
+      <p class="game-card-stats" data-stats="${nkServerId(game.id)}"></p>
       ${comp}
     </div>
   </article>`;
@@ -1049,6 +1093,8 @@ function renderSections() {
   renderHeroGames();
   renderProfileCard();
   renderComingSoonRow();
+  renderWeeklyChallenge();
+  paintCardStats();
   syncRetentionStrip();
   fetchAndRenderHomeLb();
 
@@ -1105,3 +1151,19 @@ if (document.getElementById('nav-account-area')) {
 if (document.getElementById('hero-games-slot') || document.getElementById('all-games-grid')) {
   renderSections();
 }
+
+
+// ─── Install as an app (shown only when the browser offers it) ───
+(function () {
+  let deferred = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault(); deferred = e;
+    if (document.getElementById('nk-install')) return;
+    const area = document.getElementById('nav-account-area'); if (!area) return;
+    const b = document.createElement('button');
+    b.id = 'nk-install'; b.type = 'button'; b.className = 'nav-install-btn'; b.textContent = '📲 Install app';
+    b.addEventListener('click', async () => { if (!deferred) return; deferred.prompt(); try { await deferred.userChoice; } catch (_) {} deferred = null; b.remove(); });
+    area.prepend(b);
+  });
+  window.addEventListener('appinstalled', () => { const b = document.getElementById('nk-install'); if (b) b.remove(); });
+})();
