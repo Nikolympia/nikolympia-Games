@@ -25,3 +25,13 @@
 @keyframes dcPop{0%{transform:translateY(10px) scale(.8);opacity:0}12%{transform:none;opacity:1}75%{opacity:1}100%{transform:translateY(-30px);opacity:0}}
 @keyframes dcPulse{to{opacity:.55}}
 @media (max-width:760px){.dc-map{width:110px;height:110px;top:52px}.dc-top{right:130px;top:52px}.dc-score b{font-size:22px}.dc-time{font-size:20px}.dc-zone{display:none}.dc-speed b{font-size:40px}.dc-dash{bottom:auto;top:52%;right:12px}.dc-chain b{font-size:36px}}
+
+/* cinematic vignette + nitro speed glow */
+.dc-hud::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.42) 100%);pointer-events:none}
+.dc-hud.boost::after{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(56,189,248,.22) 100%);animation:dcBoost .25s infinite alternate;pointer-events:none}
+@keyframes dcBoost{to{opacity:.55}}
+
+.dc-race{position:absolute;top:58px;left:50%;transform:translateX(-50%);text-align:center}
+.dc-race b{display:block;font-size:26px;font-weight:900;font-variant-numeric:tabular-nums}
+.dc-race span{font-size:13px;opacity:.85}
+.dc-arrow{display:block;font-style:normal;font-size:44px;color:#22d3ee;margin-top:2px;transition:transform .08s linear;filter:drop-shadow(0 0 8px rgba(34,211,238,.7))}

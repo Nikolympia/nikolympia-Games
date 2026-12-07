@@ -32,7 +32,11 @@ export function makeCarMesh(src, paint) {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       o.material = mats.map((m) => {
         const c = m.clone();
-        if (/paint/i.test(m.name)) { c.color = new THREE.Color(paint); c.metalness = 0.55; c.roughness = 0.28; c.envMapIntensity = 1.3; paintMat = c; }
+        if (/paint/i.test(m.name)) {
+          // glossy clear-coat car paint: metallic base + a mirror-like lacquer layer on top
+          const pm = new THREE.MeshPhysicalMaterial({ name: m.name, color: new THREE.Color(paint), metalness: 0.6, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.5 });
+          paintMat = pm; return pm;
+        }
         if (/glass/i.test(m.name)) { c.envMapIntensity = 1.6; }
         if (/headlight/i.test(m.name)) { c.emissive = new THREE.Color(0xfff3d6); c.emissiveIntensity = 0.4; c.userData.head = true; }
         if (/taillight/i.test(m.name)) { c.emissive = new THREE.Color(0xff1a1a); c.emissiveIntensity = 0.5; c.userData.tail = true; }

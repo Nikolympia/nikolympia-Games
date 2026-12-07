@@ -36,7 +36,7 @@ export const ECON = {
   drift: {
     ticket: 'drift_city', maxAge: 6 * 3600, startCoins: 0, legacyCap: 0, kind: 'items', free: ['car:skipjack'],
     items: { 'car:quickstep': 2500, 'car:broadside': 6000, 'car:windshift': 14000, 'car:longnote': 28000, 'car:bluehour': 80000 },
-    earn(c, e) { return clampInt(c.coins, 0, 200 * e + 500); }, // score / 40 (score ≤ 8,000/s)
+    earn(c, e) { return clampInt(c.coins, 0, 320 * e + 500); }, // score / 40 (score ≤ 12,000/s)
   },
   strike: {
     ticket: 'strike', maxAge: 3600, startCoins: 250, legacyCap: 10000, kind: 'items', free: ['o:standard', 's:factory'],

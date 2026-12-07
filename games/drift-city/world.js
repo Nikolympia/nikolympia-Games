@@ -162,6 +162,7 @@ export function buildWorld(scene, renderer, onProgress) {
   const roadRepeat = 8; // metres per asphalt texture
   add(planeXZ(CITY * 2 + ROAD, CITY * 2 + ROAD, (CITY * 2 + ROAD) / roadRepeat, (CITY * 2 + ROAD) / roadRepeat), M.road, false).position.y = 0.01;
   const walkGeos = [], towerGeos = [[], [], [], []], roofGeos = [], lineGeos = [], lampPos = [];
+  const NEON = [0x22d3ee, 0xf472b6, 0xfbbf24, 0xa78bfa, 0x4ade80], neonGeos = NEON.map(() => []);
   const half = (BLOCK - ROAD) / 2;
   for (let bx = -CITY + BLOCK / 2; bx < CITY; bx += BLOCK) for (let bz = -CITY + BLOCK / 2; bz < CITY; bz += BLOCK) {
     const plaza = Math.abs(bx) < 60 && Math.abs(bz) < 60;   // central plaza: open, great for donuts
@@ -179,6 +180,13 @@ export function buildWorld(scene, renderer, onProgress) {
       const h = 14 + rnd() * 30 + centre * centre * (90 + rnd() * 110);
       const x = bx - half + 4 + cw * (i + 0.5), z = bz - half + 4 + cw * (j + 0.5);
       const tg = towerGeo(w, h, d); tg.walls.translate(x, h / 2, z); tg.roof.translate(x, h / 2, z);
+      if (rnd() < 0.45) {   // neon: a vertical strip on a corner + a crown ring
+        const ci = (rnd() * NEON.length) | 0, cx = x + (rnd() < 0.5 ? -1 : 1) * (w / 2 + 0.05), cz = z + (rnd() < 0.5 ? -1 : 1) * (d / 2 + 0.05);
+        const v = new THREE.BoxGeometry(0.35, h * 0.7, 0.35); v.translate(cx, h * 0.55, cz); neonGeos[ci].push(v);
+        for (const [rw, rd] of [[w + 0.3, 0.3], [0.3, d + 0.3]]) for (const sgn of [-1, 1]) {
+          const r = new THREE.BoxGeometry(rw, 0.45, rd); r.translate(x + (rd === 0.3 && rw !== 0.3 ? 0 : sgn * (w / 2 + 0.1)), h - 1.2, z + (rw !== 0.3 ? sgn * (d / 2 + 0.1) : 0)); neonGeos[ci].push(r);
+        }
+      }
       towerGeos[(rnd() * 4) | 0].push(tg.walls); roofGeos.push(tg.roof);
       addBox(x - w / 2, z - d / 2, x + w / 2, z + d / 2, h, 'building');
     }
@@ -190,6 +198,8 @@ export function buildWorld(scene, renderer, onProgress) {
   const roofMat = M.wall;
   towerGeos.forEach((list, i) => { if (list.length) add(mergeGeometries(list), facadeMats[i]); });
   add(mergeGeometries(roofGeos), roofMat);
+  const neonMats = NEON.map((c) => new THREE.MeshStandardMaterial({ color: 0x111111, emissive: c, emissiveIntensity: 0.35, roughness: 0.4 }));
+  neonGeos.forEach((l, i) => { if (l.length) add(mergeGeometries(l), neonMats[i], false); });
 
   // lane markings: dashed white lane lines + double yellow centre lines on every downtown road
   const dash = new THREE.PlaneGeometry(0.22, 3); dash.rotateX(-Math.PI / 2);
@@ -335,7 +345,15 @@ export function buildWorld(scene, renderer, onProgress) {
   for (const t of traps) { const g = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6, 0.6), trapMat); g.position.set(t.x + 14, 3, t.z + 14); root.add(g); }
 
   // ── night switch ──
+  const starGeo = new THREE.BufferGeometry(), sp = [];
+  for (let i = 0; i < 1600; i++) { const t = rnd() * Math.PI * 2, u = rnd() * 0.9 + 0.08; const r = 1900; sp.push(Math.cos(t) * Math.sqrt(1 - u * u) * r, u * r, Math.sin(t) * Math.sqrt(1 - u * u) * r); }
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85 }));
+  stars.visible = false; stars.frustumCulled = false; scene.add(stars);
   function setNight(on) {
+    stars.visible = on;
+    for (const m of neonMats) m.emissiveIntensity = on ? 3.2 : 0.35;
+    M.road.roughness = on ? 0.55 : 1; M.road.envMapIntensity = on ? 1.6 : 1;   // rain-slick look at night
     for (const m of facadeMats) m.emissiveIntensity = on ? 1.35 : 0;
     glowMat.emissiveIntensity = on ? 1.4 : 0;
     white.emissive = new THREE.Color(on ? 0x161616 : 0);
@@ -358,7 +376,10 @@ export function buildWorld(scene, renderer, onProgress) {
     return c;
   }
 
-  return { root, materials: M, tokens, traps, setNight, drawMinimap, zones: { AF, DK, RY } };
+  // nothing in the world moves: compute matrices once instead of every frame (smoother on every device)
+  root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
+  for (const t of tokens) t.mesh.matrixAutoUpdate = true;
+  return { root, materials: M, tokens, traps, setNight, drawMinimap, zones: { AF, DK, RY }, stars };
 }
 
 export function zoneName(x, z) {
