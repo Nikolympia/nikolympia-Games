@@ -1,0 +1,12 @@
+Drift City — asset credits (all CC0 / public domain, no attribution required; credited anyway with thanks)
+
+Cars: "Zuujis Cars" — Blue Hour, Broadside, Longnote, Quickstep, Skipjack, Windshift (CC0)
+      https://github.com/zuujis-cc0/free-game-assets-cars
+
+Textures: Poly Haven (CC0) via https://github.com/zuujis-cc0 mirrors — https://polyhaven.com
+  asphalt_02 (Rob Tuytel), asphalt_track (Dimitrios Savva), gravel_road, concrete_floor_worn_001,
+  concrete_wall_006, aerial_grass_rock, cliff_side, container_side, corrugated_iron
+
+Skies: Poly Haven HDRIs (CC0): venice_sunset, moonless_golf, potsdamer_platz
+
+Engine: three.js (MIT)

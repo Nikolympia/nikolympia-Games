@@ -33,6 +33,11 @@ export const ECON = {
     items: { ember: 150, venom: 300, royal: 600, gold: 1200, prism: 2500 },
     earn(c, e) { return clampInt(c.coins, 0, 5 * e + 20); }, // coins picked up during the run
   },
+  drift: {
+    ticket: 'drift_city', maxAge: 6 * 3600, startCoins: 0, legacyCap: 0, kind: 'items', free: ['car:skipjack'],
+    items: { 'car:quickstep': 2500, 'car:broadside': 6000, 'car:windshift': 14000, 'car:longnote': 28000, 'car:bluehour': 80000 },
+    earn(c, e) { return clampInt(c.coins, 0, 200 * e + 500); }, // score / 40 (score ≤ 8,000/s)
+  },
   strike: {
     ticket: 'strike', maxAge: 3600, startCoins: 250, legacyCap: 10000, kind: 'items', free: ['o:standard', 's:factory'],
     items: {
@@ -56,7 +61,7 @@ const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(
 // ── Player level (XP) ─────────────────────────────────────────────────────
 // XP only comes from verified runs: capped by what that run could give in the real time it lasted
 // (same formula as the games), once per run ticket, and at most XP_PER_HOUR per player per hour.
-const ARCADE_XP_GAMES = ['neon_serpent', 'stack_storm', 'shatter_break', 'astro_rampage', 'pulse_runner', 'fusion_2048', 'last_bastion', 'crypt_delver'];
+const ARCADE_XP_GAMES = ['drift_city', 'neon_serpent', 'stack_storm', 'shatter_break', 'astro_rampage', 'pulse_runner', 'fusion_2048', 'last_bastion', 'crypt_delver'];
 const XP_PER_HOUR = 15000, XP_LEGACY_CAP = 15000;
 export function maxRunXp(game, c, e) {
   if (ARCADE_XP_GAMES.includes(game)) {

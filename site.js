@@ -58,6 +58,13 @@ const GAMES_DB = {
     pitch: '3D multiplayer shooter — play with friends via room code.',
     sessionHint: '~10 min matches · online with friends', vibe: 'intense', live: true, isNew: true,
   },
+  'drift-city': {
+    id: 'drift-city', name: 'Drift City', url: 'games/drift-city/', img: 'covers/drift-city.jpg',
+    tags: ['Racing', 'Driving', '3D', 'Open world'], cat: 'action',
+    desc: 'Open-world drifting in a real-textured 3D city: chain drifts up to ×6, launch off ramps, flash speed traps, thread traffic and unlock six cars. Sunset, midnight and free-roam modes.',
+    pitch: 'Drift a real 3D city: chains, jumps, speed traps, six cars.',
+    sessionHint: '3-min rushes · or free roam', vibe: 'deep', live: true, isNew: true,
+  },
   'neon-serpent': {
     id: 'neon-serpent', name: 'Neon Serpent', url: 'games/neon-serpent/', img: 'covers/neon-serpent.jpg',
     tags: ['Arcade', 'Classic', 'Action'], cat: 'arcade',
@@ -134,7 +141,7 @@ function nkDailyFeatured() {
 function heroOrder() {
   const f = nkDailyFeatured();
   const fresh = ['neon-serpent', 'stack-storm', 'astro-rampage', 'last-bastion', 'shatter-break', 'pulse-runner', 'crypt-delver', 'fusion-2048'];
-  return ['nikolympia-strike', f, ...fresh.filter((x) => x !== f)].slice(0, 6);
+  return ['drift-city', 'nikolympia-strike', f, ...fresh.filter((x) => x !== f)].slice(0, 6);
 }
 
 /** Latest #1 per game for hub cards + hero teaser (updated after each LB fetch). */
@@ -184,6 +191,10 @@ const HOME_LB_BOARDS = [
       const cs = Number(s) || 0;
       return (cs / 100).toFixed(2) + 's';
     },
+  },
+  {
+    col: 'drift_city_leaderboard', title: 'Drift City', href: 'games/drift-city/', gid: 'drift-city',
+    unit: (s) => formatLbScore(s) + ' pts',
   },
   {
     col: 'strike_leaderboard', title: 'Nikolympia Strike', href: 'games/strike/', gid: 'nikolympia-strike',
@@ -957,7 +968,7 @@ const GAME_FILTERS = [
 ];
 let gameFilter = 'all';
 let gameSearch = '';
-const GRID_ORDER = ['nikolympia-strike', 'last-bastion', 'pulse-runner', 'astro-rampage', 'crypt-delver', 'shatter-break', 'stack-storm', 'void-survivors', 'neon-serpent', 'fusion-2048', 'survival-danmaku', 'up-or-lose', 'ascension-protocol'];
+const GRID_ORDER = ['drift-city', 'nikolympia-strike', 'last-bastion', 'pulse-runner', 'astro-rampage', 'crypt-delver', 'shatter-break', 'stack-storm', 'void-survivors', 'neon-serpent', 'fusion-2048', 'survival-danmaku', 'up-or-lose', 'ascension-protocol'];
 function filteredGames() {
   let list = Object.values(GAMES_DB).filter((g) => g.live).sort((a, b) => GRID_ORDER.indexOf(a.id) - GRID_ORDER.indexOf(b.id));
   if (gameFilter === 'new') list = list.filter((g) => g.isNew);
@@ -1000,7 +1011,7 @@ function renderAllGamesGrid() {
 }
 
 // ─── ARCADE PROFILE (XP / level / achievements, written by games/nk-arcade.js) ───
-const ACH_TOTALS = { 'neon-serpent': 11, 'stack-storm': 11, 'shatter-break': 10, 'astro-rampage': 10, 'pulse-runner': 10, 'fusion-2048': 10, 'last-bastion': 10, 'crypt-delver': 10 };
+const ACH_TOTALS = { 'drift-city': 11, 'neon-serpent': 11, 'stack-storm': 11, 'shatter-break': 10, 'astro-rampage': 10, 'pulse-runner': 10, 'fusion-2048': 10, 'last-bastion': 10, 'crypt-delver': 10 };
 const LEVEL_TITLES = [[1, 'Rookie'], [5, 'Challenger'], [10, 'Contender'], [15, 'Elite'], [25, 'Champion'], [40, 'Legend'], [60, 'Mythic']];
 function nkLevel(xp) { return Math.floor(Math.sqrt(xp / 60)) + 1; }
 function nkXpFor(lv) { return (lv - 1) * (lv - 1) * 60; }
