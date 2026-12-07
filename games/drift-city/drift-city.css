@@ -35,3 +35,7 @@
 .dc-race b{display:block;font-size:26px;font-weight:900;font-variant-numeric:tabular-nums}
 .dc-race span{font-size:13px;opacity:.85}
 .dc-arrow{display:block;font-style:normal;font-size:44px;color:#22d3ee;margin-top:2px;transition:transform .08s linear;filter:drop-shadow(0 0 8px rgba(34,211,238,.7))}
+
+/* speed lines at high speed */
+.dc-hud.fast .dc-pops::before{content:'';position:fixed;inset:-10%;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,.07) 0deg .6deg,transparent .6deg 7deg);-webkit-mask:radial-gradient(ellipse at center,transparent 38%,#000 75%);mask:radial-gradient(ellipse at center,transparent 38%,#000 75%);animation:dcLines .12s linear infinite;pointer-events:none}
+@keyframes dcLines{to{transform:rotate(1.5deg)}}

@@ -344,6 +344,49 @@ export function buildWorld(scene, renderer, onProgress) {
   const trapMat = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xff2d55, emissiveIntensity: 1.6 });
   for (const t of traps) { const g = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6, 0.6), trapMat); g.position.set(t.x + 14, 3, t.z + 14); root.add(g); }
 
+  // ── crosswalks + traffic lights at every downtown intersection ──
+  const zebra = [], tlPos = [];
+  for (let ix = -CITY + BLOCK; ix < CITY; ix += BLOCK) for (let iz = -CITY + BLOCK; iz < CITY; iz += BLOCK) {
+    for (const [ox, oz, rot] of [[0, -ROAD / 2 - 2, 0], [0, ROAD / 2 + 2, 0], [-ROAD / 2 - 2, 0, 1], [ROAD / 2 + 2, 0, 1]]) {
+      for (let k = -7; k <= 7; k += 1.6) {
+        const g = new THREE.PlaneGeometry(rot ? 3 : 0.7, rot ? 0.7 : 3); g.rotateX(-Math.PI / 2);
+        g.translate(ix + ox + (rot ? 0 : k), 0.035, iz + oz + (rot ? k : 0)); zebra.push(g);
+      }
+    }
+    tlPos.push([ix - ROAD / 2 - 1.2, iz - ROAD / 2 - 1.2, 0], [ix + ROAD / 2 + 1.2, iz + ROAD / 2 + 1.2, 1]);
+  }
+  add(mergeGeometries(zebra), white, false);
+  const tlPole = new THREE.CylinderGeometry(0.1, 0.12, 5.5, 6); tlPole.translate(0, 2.75, 0);
+  const tlBox = new THREE.BoxGeometry(0.45, 1.3, 0.45); tlBox.translate(0, 5.2, 0);
+  const tlPoles = new THREE.InstancedMesh(mergeGeometries([tlPole, tlBox]), lampMat, tlPos.length);
+  const bulb = new THREE.SphereGeometry(0.17, 8, 6);
+  const tlRed = new THREE.MeshStandardMaterial({ color: 0x220000, emissive: 0xff2a2a, emissiveIntensity: 2.5 });
+  const tlGreen = new THREE.MeshStandardMaterial({ color: 0x002200, emissive: 0x2aff6a, emissiveIntensity: 2.5 });
+  const bulbsA = new THREE.InstancedMesh(bulb, tlRed, tlPos.length), bulbsB = new THREE.InstancedMesh(bulb, tlGreen, tlPos.length);
+  tlPos.forEach(([x, z, axis], i) => {
+    dm.makeTranslation(x, 0, z); tlPoles.setMatrixAt(i, dm);
+    dm.makeTranslation(x + 0.24, axis ? 5.6 : 4.8, z); bulbsA.setMatrixAt(i, dm);   // red on top / green below swap by axis
+    dm.makeTranslation(x + 0.24, axis ? 4.8 : 5.6, z); bulbsB.setMatrixAt(i, dm);
+  });
+  tlPoles.castShadow = true; root.add(tlPoles, bulbsA, bulbsB);
+  function tick(t) { const phase = Math.floor(t / 9) % 2; bulbsA.material = phase ? tlGreen : tlRed; bulbsB.material = phase ? tlRed : tlGreen; }
+
+  // ── billboards: our own games, glowing at night ──
+  const ads = ['neon-serpent', 'nikolympia-strike', 'void-survivors', 'stack-storm', 'astro-rampage', 'pulse-runner', 'last-bastion', 'crypt-delver', 'fusion-2048', 'shatter-break', 'up-or-lose', 'survival-danmaku'];
+  const boardMats = [];
+  const boardSpots = [[0, -RING + 18, 0], [RING - 18, 0, 1], [0, RING - 18, 0], [-RING + 18, 0, 1], [-300, -RING + 18, 0], [300, RING - 18, 0], [RING - 18, -300, 1], [-RING + 18, 300, 1],
+    [200, -560, 1], [-200, 560, 1], [560, 200, 0], [-560, -200, 0]];
+  const postGeo = new THREE.BoxGeometry(0.6, 12, 0.6); postGeo.translate(0, 6, 0);
+  boardSpots.forEach(([x, z, rot], i) => {
+    const tex = loader.load('/covers/' + ads[i % ads.length] + '.jpg'); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const mat = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.15, roughness: 0.5 });
+    boardMats.push(mat);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(16, 9, 0.4), [lampMat, lampMat, lampMat, lampMat, mat, mat]);
+    board.position.set(x, 15, z); board.rotation.y = rot ? Math.PI / 2 : 0; board.castShadow = true;
+    const post = new THREE.Mesh(postGeo, lampMat); post.position.set(x, 0, z); post.castShadow = true;
+    root.add(board, post); addBox(x - 0.6, z - 0.6, x + 0.6, z + 0.6, 12, 'post');
+  });
+
   // ── night switch ──
   const starGeo = new THREE.BufferGeometry(), sp = [];
   for (let i = 0; i < 1600; i++) { const t = rnd() * Math.PI * 2, u = rnd() * 0.9 + 0.08; const r = 1900; sp.push(Math.cos(t) * Math.sqrt(1 - u * u) * r, u * r, Math.sin(t) * Math.sqrt(1 - u * u) * r); }
@@ -352,6 +395,7 @@ export function buildWorld(scene, renderer, onProgress) {
   stars.visible = false; stars.frustumCulled = false; scene.add(stars);
   function setNight(on) {
     stars.visible = on;
+    for (const m of boardMats) m.emissiveIntensity = on ? 0.9 : 0.15;
     for (const m of neonMats) m.emissiveIntensity = on ? 3.2 : 0.35;
     M.road.roughness = on ? 0.55 : 1; M.road.envMapIntensity = on ? 1.6 : 1;   // rain-slick look at night
     for (const m of facadeMats) m.emissiveIntensity = on ? 1.35 : 0;
@@ -379,7 +423,7 @@ export function buildWorld(scene, renderer, onProgress) {
   // nothing in the world moves: compute matrices once instead of every frame (smoother on every device)
   root.traverse((o) => { o.updateMatrix(); o.matrixAutoUpdate = false; });
   for (const t of tokens) t.mesh.matrixAutoUpdate = true;
-  return { root, materials: M, tokens, traps, setNight, drawMinimap, zones: { AF, DK, RY }, stars };
+  return { root, materials: M, tokens, traps, setNight, drawMinimap, zones: { AF, DK, RY }, stars, tick };
 }
 
 export function zoneName(x, z) {

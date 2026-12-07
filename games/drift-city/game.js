@@ -154,6 +154,7 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     world.setNight(nightMode);
     if (traffic) traffic.setLights(nightMode);
     if (carMesh) for (const m of carMesh.lights) m.emissiveIntensity = nightMode ? (m.userData.head ? 4 : 2.5) : (m.userData.head ? 0.4 : 0.6);
+    if (carMesh && carMesh.glow) carMesh.glow.material.opacity = nightMode ? 0.85 : 0.25;
     if (V.bloom) V.bloom.strength = nightMode ? 0.7 : 0.4;
     if (headlight) headlight.intensity = nightMode ? 60 : 0;
   }
@@ -228,6 +229,11 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     headlight = new THREE.SpotLight(0xfff1d8, 0, 90, 0.5, 0.45, 1.4);
     headlight.position.set(0, 0.8, 1.8); headlight.target.position.set(0, 0, 20);
     carMesh.root.add(headlight, headlight.target);
+    // neon underglow in the paint colour (soft at day, bright at night)
+    const ug = document.createElement('canvas'); ug.width = ug.height = 64; const ugc = ug.getContext('2d');
+    const ugg = ugc.createRadialGradient(32, 32, 2, 32, 32, 31); ugg.addColorStop(0, 'rgba(255,255,255,1)'); ugg.addColorStop(1, 'rgba(255,255,255,0)'); ugc.fillStyle = ugg; ugc.fillRect(0, 0, 64, 64);
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 6.4), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(ug), color: new THREE.Color(save.paint[spec.id] || spec.paint), transparent: true, opacity: nightMode ? 0.85 : 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.rotation.x = -Math.PI / 2; glow.position.y = 0.06; carMesh.root.add(glow); carMesh.glow = glow;
     car = new Car(spec);
     car.place(0, 250, Math.PI);
     camPos.set(0, 4, 262); camLook.copy(car.pos);
@@ -277,7 +283,7 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
       else { A.sfx('hurt'); A.toast(d && d.error === 'not enough coins' ? 'Not enough coins.' : 'Could not reach the server.'); if (d) applyWallet(d); }
     }));
     A.menuExtra.querySelectorAll('[data-paint]').forEach((b) => b.addEventListener('click', () => {
-      save.paint[sel.id] = b.dataset.paint; persist(); if (carMesh && carMesh.paintMat) carMesh.paintMat.color.set(b.dataset.paint); A.sfx('click'); renderGarage();
+      save.paint[sel.id] = b.dataset.paint; persist(); if (carMesh && carMesh.paintMat) carMesh.paintMat.color.set(b.dataset.paint); if (carMesh && carMesh.glow) carMesh.glow.material.color.set(b.dataset.paint); A.sfx('click'); renderGarage();
     }));
   }
   A.onMenu = () => { hud.style.display = 'none'; renderGarage(); stopAudio(); };
@@ -476,6 +482,9 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     if (coinTimer > 20) { coinTimer = 0; bankCoins(false); }
     updateAudio(dt, inp);
     updateFx(dt);
+    world.tick(A.time || performance.now() / 1000);
+    // brake lights flare when braking
+    for (const m of carMesh.lights) if (m.userData.tail) m.emissiveIntensity = inp.brake || inp.handbrake ? 5 : nightMode ? 2.5 : 0.6;
   }
 
   // ── render: camera, sun, HUD ──
@@ -518,7 +527,7 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     el.kmh.textContent = kmh;
     el.gear.textContent = car.vf < -0.5 ? 'R' : Math.max(1, Math.min(6, 1 + Math.floor(kmh / (car.spec.top / 6))));
     el.n2o.style.width = Math.round(car.nitro * 100) + '%';
-    el.n2o.classList.toggle('on', car.boosting); hud.classList.toggle('boost', car.boosting);
+    el.n2o.classList.toggle('on', car.boosting); hud.classList.toggle('boost', car.boosting); hud.classList.toggle('fast', kmh > 170);
     el.score.textContent = Math.floor(score).toLocaleString();
     if (A.mode === 'race') el.time.textContent = '';
     else if (A.mode !== 'free') { const t = Math.ceil(timeLeft); el.time.textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); el.time.classList.toggle('low', t <= 15); }
