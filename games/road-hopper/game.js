@@ -31,6 +31,7 @@ import * as THREE from 'three';
       'When a railway <b>light flashes red</b>, a train is coming. Wait!',
       'Don’t dawdle: the world slowly moves forward, and if you fall off the bottom of the screen the run ends.',
       'Every row is a point; every <b>coin</b> is +5.',
+      'Reach new rows to unlock new <b>hoppers</b> in the menu: Snow Fox, Frog, Shadow, Robot, Golden and Neon.',
     ],
     achievements: [
       { id: 'r25', name: 'First Steps', desc: 'Reach row 25.' },
@@ -51,6 +52,44 @@ import * as THREE from 'three';
     water: 0x2f95e0, waterSide: 0x1f6fa8, rail: 0x8a7c6a, railSide: 0x6b5f50, steel: 0xb9c2cc, sleeper: 0x5a3f2a,
     trunk: 0x7a4a26, leafA: 0x2f9a45, leafB: 0x46b355, rock: 0x9aa3ad, log: 0x8b5a2b, logEnd: 0xc9955c, pad: 0x3cb371,
   };
+  // hopper skins: unlocked by the furthest row you have ever reached (kept on this device; purely cosmetic)
+  const SKINS = [
+    { id: 'fox', name: 'Fox', row: 0, fur: 0xff9a3c, belly: 0xfff4e0 },
+    { id: 'snow', name: 'Snow Fox', row: 25, fur: 0xeef3f8, belly: 0xffffff },
+    { id: 'frog', name: 'Frog', row: 60, fur: 0x4cc35a, belly: 0xd9f99d },
+    { id: 'night', name: 'Shadow', row: 120, fur: 0x2b2f3a, belly: 0x9aa3b5 },
+    { id: 'robot', name: 'Robot', row: 200, fur: 0xa9b4c2, belly: 0x38e1ff, metal: true, glow: 0x38e1ff },
+    { id: 'gold', name: 'Golden', row: 350, fur: 0xf6c544, belly: 0xfff3c4, metal: true },
+    { id: 'neon', name: 'Neon', row: 500, fur: 0xff4fa8, belly: 0xffe0f1, glow: 0xff4fa8 },
+  ];
+  const RHS = 'nk_road_hopper';
+  const store = (() => { try { return Object.assign({ skin: 'fox', bestRow: 0 }, JSON.parse(localStorage.getItem(RHS) || '{}')); } catch (_) { return { skin: 'fox', bestRow: 0 }; } })();
+  const saveStore = () => { try { localStorage.setItem(RHS, JSON.stringify(store)); } catch (_) {} };
+  function applySkin() {
+    if (!M) return;
+    const sk = SKINS.find((k) => k.id === store.skin && store.bestRow >= k.row) || SKINS[0];
+    M.fur.color.setHex(sk.fur); M.belly.color.setHex(sk.belly);
+    M.fur.metalness = sk.metal ? 0.75 : 0; M.fur.roughness = sk.metal ? 0.3 : 0.7;
+    M.fur.emissive.setHex(sk.glow || 0); M.fur.emissiveIntensity = sk.glow ? 0.35 : 0;
+    M.belly.emissive.setHex(sk.glow || 0); M.belly.emissiveIntensity = sk.glow ? 0.6 : 0;
+  }
+  function renderSkins() {
+    if (!A.menuExtra) return;
+    A.menuExtra.innerHTML = `<span class="nk-label">Hopper · best row ${store.bestRow}</span><div class="rh-skins">${SKINS.map((k) => {
+      const open = store.bestRow >= k.row, on = open && store.skin === k.id;
+      return `<button class="rh-skin ${on ? 'on' : ''} ${open ? '' : 'locked'}" data-skin="${k.id}" title="${open ? k.name : 'Reach row ' + k.row}"><i style="background:#${k.fur.toString(16).padStart(6, '0')};box-shadow:inset 0 -6px 0 #${k.belly.toString(16).padStart(6, '0')}"></i><small>${open ? k.name : '🔒 ' + k.row}</small></button>`;
+    }).join('')}</div>`;
+    A.menuExtra.querySelectorAll('[data-skin]').forEach((b) => b.addEventListener('click', () => {
+      const k = SKINS.find((x) => x.id === b.dataset.skin);
+      if (store.bestRow < k.row) { A.sfx('hurt'); A.toast(`Reach row ${k.row} to unlock ${k.name}.`); return; }
+      store.skin = k.id; saveStore(); applySkin(); A.sfx('click'); renderSkins();
+    }));
+  }
+  {
+    const st2 = document.createElement('style');
+    st2.textContent = `.rh-skins{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:6px;margin:4px 0 8px}.rh-skin{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 4px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:inherit;cursor:pointer}.rh-skin i{width:30px;height:30px;border-radius:8px;display:block}.rh-skin small{font-size:.68rem;font-weight:700}.rh-skin.on{border-color:var(--nk-accent);background:color-mix(in srgb,var(--nk-accent) 16%,transparent)}.rh-skin.locked{opacity:.5}`;
+    document.head.appendChild(st2);
+  }
   const CAR_COLS = [0xef4444, 0x3b82f6, 0xfacc15, 0xa855f7, 0xf97316, 0x10b981, 0xec4899, 0xf8fafc, 0x14b8a6];
 
   let V = null, root = null, G = null, M = null;
@@ -58,7 +97,7 @@ import * as THREE from 'three';
   const ov = document.createElement('div');
   ov.innerHTML = `<div class="rh-hint" id="rh-hint">${matchMedia('(pointer:coarse)').matches ? 'Tap to hop · swipe to turn' : 'Press ↑ to hop · ← → ↓ to turn'}</div><div class="rh-danger" id="rh-danger"></div>`;
   const st = document.createElement('style');
-  st.textContent = `.rh-hint{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);z-index:6;pointer-events:none;padding:10px 18px;border-radius:999px;background:rgba(0,0,0,.45);color:#fff;font:800 16px system-ui,sans-serif;letter-spacing:.02em;animation:rhBob 1s ease-in-out infinite alternate}
+  st.textContent = `.rh-hint{position:absolute;left:50%;top:15%;transform:translateX(-50%);z-index:6;pointer-events:none;padding:10px 18px;border-radius:999px;background:rgba(0,0,0,.45);color:#fff;font:800 16px system-ui,sans-serif;letter-spacing:.02em;animation:rhBob 1s ease-in-out infinite alternate}
   .rh-danger{position:absolute;left:0;right:0;bottom:0;height:34%;z-index:5;pointer-events:none;background:linear-gradient(0deg,rgba(239,68,68,.55),rgba(239,68,68,0));opacity:0;transition:opacity .2s}
   @keyframes rhBob{from{transform:translate(-50%,0)}to{transform:translate(-50%,-8px)}}`;
   document.head.appendChild(st);
@@ -299,7 +338,7 @@ import * as THREE from 'three';
     ensureRows();
   }
   A.onStart = () => { resetRun(); hintEl.style.display = ''; };
-  A.onMenu = () => { hintEl.style.display = 'none'; dangerEl.style.opacity = 0; if (V && !pl) resetRun(); };
+  A.onMenu = () => { renderSkins(); hintEl.style.display = 'none'; dangerEl.style.opacity = 0; if (V && !pl) resetRun(); };
   A.liveScore = () => ({ score: Math.floor(score), text: `Row ${maxRow} · quit` });
 
   // ── input ──
@@ -397,6 +436,9 @@ import * as THREE from 'three';
       if (A.state !== 'playing') return;
       score = maxRow + coins * 5;
       const s = Math.floor(score);
+      const newSkin = SKINS.find((k) => k.row > store.bestRow && k.row <= maxRow);
+      if (maxRow > store.bestRow) { store.bestRow = maxRow; saveStore(); }
+      if (newSkin) setTimeout(() => A.toast(`🎉 New hopper unlocked: ${newSkin.name}!`), 1200);
       const why = { squash: 'Squashed by traffic', splash: 'Fell in the river', train: 'Hit by a train', swept: 'Swept away', caught: 'Too slow!' }[how] || 'Game over';
       A.gameOver({
         score: s, title: why, text: `Row ${maxRow} · ${coins} coins${A.mode === 'rush' ? ' · Rush' : ''}`,
@@ -511,11 +553,13 @@ import * as THREE from 'three';
   }).then((v) => {
     V = v; root = new THREE.Group(); V.scene.add(root);
     buildShared();
+    applySkin(); renderSkins();
     V.camera.far = 220; V.camera.updateProjectionMatrix();
     const S = V.sun.shadow.camera; S.left = S.bottom = -26; S.right = S.top = 26; S.near = 1; S.far = 80; S.updateProjectionMatrix();
     resetRun();
     window.__rh = { get pl() { return pl; }, rows, step: (n) => { for (let i = 0; i < n && A.state === 'playing'; i++) update(1 / 60); }, queue };
   }).catch((e) => console.error('3D init failed', e));
 
+  renderSkins();
   A.run(update, render);
 })();
