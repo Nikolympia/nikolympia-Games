@@ -72,7 +72,7 @@ import * as THREE from 'three';
 
   const colorAt = (i) => new THREE.Color().setHSL(((hue0 + i * 7.5) % 360) / 360, 0.72, 0.52);
   function slabMesh(w, d, i) {
-    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: colorAt(i), roughness: 0.55, metalness: 0.05 }));
+    const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: colorAt(i), roughness: 0.55, metalness: 0.05, envMapIntensity: 0.25 }));
     m.scale.set(w, H, d); m.castShadow = true; m.receiveShadow = true;
     return m;
   }
