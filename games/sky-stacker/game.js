@@ -48,6 +48,21 @@ import * as THREE from 'three';
   const pst = document.createElement('style');
   pst.textContent = `.ss-pop{position:absolute;left:50%;top:22%;transform:translateX(-50%);z-index:6;pointer-events:none;font:900 34px system-ui,sans-serif;color:#fff;text-shadow:0 3px 14px rgba(80,40,160,.55);opacity:0}.ss-pop.on{animation:ssPop .9s ease-out}@keyframes ssPop{0%{opacity:0;transform:translate(-50%,10px) scale(.8)}20%{opacity:1;transform:translate(-50%,0) scale(1.08)}100%{opacity:0;transform:translate(-50%,-24px) scale(1)}}`;
   document.head.appendChild(pst); A.stage.appendChild(popEl);
+  // rising chime for perfect streaks (follows the site's mute switch)
+  let ac = null;
+  function chime(n) {
+    try { if (JSON.parse(localStorage.getItem('nk_muted') || 'false')) return; } catch (_) {}
+    try {
+      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const t = ac.currentTime, f = 523.25 * Math.pow(2, Math.min(n, 16) / 12);
+      for (const [mul, vol] of [[1, 0.16], [2, 0.05]]) {
+        const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f * mul;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
+        o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.55);
+      }
+    } catch (_) {}
+  }
   function pop(t) { popEl.textContent = t; popEl.classList.remove('on'); void popEl.offsetWidth; popEl.classList.add('on'); }
   let stack = [], falling = [], cur = null, score = 0, combo = 0, bestCombo = 0, perfects = 0, dead = false, camY = 0, hue0 = 0;
   const bgTop = new THREE.Color(), bgBot = new THREE.Color();
@@ -111,7 +126,7 @@ import * as THREE from 'three';
     if (over <= PERFECT) {
       // perfect: snap on top
       delta = 0; cur[ax] = top[ax]; combo++; perfects++; bestCombo = Math.max(bestCombo, combo);
-      A.sfx(combo >= 3 ? 'levelup' : 'power');
+      chime(combo - 1);
       ring(cur.x, cur.y, cur.z, cur.w, cur.d);
       if (combo >= 3) {
         // grow back a little along this axis (never past the starting size)
