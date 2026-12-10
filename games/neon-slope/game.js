@@ -102,8 +102,45 @@ import * as THREE from 'three';
     ball.visible = true;
   }
   function setTheme(i) { theme = i; const c = THEMES[i % THEMES.length]; tileMat.emissive.setHex(c); glowMat.color.setHex(c); for (const t of trail) t.material.color.setHex(c); if (V.scene.fog) V.scene.fog.color.setHex(0x02040a); }
-  A.onStart = () => { reset(); started = true; hint.style.display = ''; hint.style.opacity = 1; setTimeout(() => { hint.style.opacity = 0; }, 2600); setTimeout(() => { hint.style.display = 'none'; }, 3100); };
+  A.onStart = () => { reset(); started = true; music.start(); hint.style.display = ''; hint.style.opacity = 1; setTimeout(() => { hint.style.opacity = 0; }, 2600); setTimeout(() => { hint.style.display = 'none'; }, 3100); };
   A.liveScore = () => ({ score: Math.floor(dist), text: `${Math.floor(dist)} m · quit` });
+
+  // ── synthwave loop: bass + arpeggio, scheduled ahead with WebAudio (follows the site's mute switch) ──
+  const music = (() => {
+    let ac = null, gain = null, timer = null, next = 0, step = 0;
+    const muted = () => { try { return JSON.parse(localStorage.getItem('nk_muted') || 'false'); } catch (_) { return false; } };
+    const PROG = [[45, 57, 60, 64], [41, 53, 57, 60], [43, 55, 59, 62], [40, 52, 55, 59]];   // Am F G Em (MIDI)
+    const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    function note(freq, t, len, type, vol) {
+      const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g); g.connect(gain); o.start(t); o.stop(t + len + 0.02);
+    }
+    function tick() {
+      const spb = 60 / 118 / 4;   // sixteenth notes at 118 bpm
+      while (next < ac.currentTime + 0.25) {
+        const chord = PROG[Math.floor(step / 16) % PROG.length], i = step % 16;
+        if (i % 4 === 0) note(hz(chord[0] - 12), next, spb * 3.5, 'sawtooth', 0.09);
+        note(hz(chord[1 + (i % 3)] + (i % 8 >= 4 ? 12 : 0)), next, spb * 0.9, 'square', 0.025);
+        next += spb; step++;
+      }
+    }
+    return {
+      start() {
+        if (muted()) return;
+        try {
+          if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); gain = ac.createGain(); const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2200; gain.connect(f); f.connect(ac.destination); }
+          if (ac.state === 'suspended') ac.resume();
+          gain.gain.value = 0.9; next = ac.currentTime + 0.05; step = 0;
+          clearInterval(timer); timer = setInterval(tick, 80);
+        } catch (_) {}
+      },
+      stop() { clearInterval(timer); timer = null; if (gain) gain.gain.setTargetAtTime(0, ac.currentTime, 0.1); },
+    };
+  })();
+  A.onPause = () => music.stop();
+  A.onResume = () => music.start();
+  A.onMenu = () => music.stop();
 
   // first-run hint
   const hint = document.createElement('div');
@@ -121,7 +158,7 @@ import * as THREE from 'three';
 
   function die(how) {
     if (dead) return;
-    dead = { how, t: 0 };
+    dead = { how, t: 0 }; music.stop();
     if (how === 'crash') { A.sfx('explode'); A.shake(10); } else { A.sfx('lose'); }
     setTimeout(() => {
       if (A.state !== 'playing') return;
