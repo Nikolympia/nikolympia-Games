@@ -298,10 +298,6 @@
     };
   }
 
-  // ─── Firestore leaderboard ───────────────────────────────────────────────
-  function fsDb() {
-    return global.__NK_FB_DB && typeof firebase !== 'undefined' && firebase.firestore ? global.__NK_FB_DB : null;
-  }
 
   // ─── Main factory ────────────────────────────────────────────────────────
   function create(cfg) {
