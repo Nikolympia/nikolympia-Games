@@ -334,8 +334,8 @@ export class ScoreBoard {
 function weekStart(ms) { const d = new Date(ms); const day = (d.getUTCDay() + 6) % 7; return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day); }
 function weekKey(ms) { return new Date(weekStart(ms)).toISOString().slice(0, 10); }
 function weekEnd(ms) { return weekStart(ms) + 7 * 86400_000; }
-const WEEKLY_POOL = ['drift_city', 'road_hopper', 'sky_stacker', 'helix_drop', 'neon_slope', 'neon_serpent', 'stack_storm', 'pulse_runner', 'astro_rampage', 'fusion_2048', 'shatter_break', 'void_survivors', 'up_or_lose', 'danmaku_survival', 'last_bastion', 'crypt_delver'];
-const WEEKLY_POOL_V1 = WEEKLY_POOL.filter((g) => g !== 'drift_city' && g !== 'road_hopper' && g !== 'sky_stacker' && g !== 'helix_drop' && g !== 'neon_slope'); // weeks before Drift City launched keep their featured game
+const WEEKLY_POOL = ['drift_city', 'road_hopper', 'sky_stacker', 'helix_drop', 'neon_slope', 'hoop_flick', 'neon_serpent', 'stack_storm', 'pulse_runner', 'astro_rampage', 'fusion_2048', 'shatter_break', 'void_survivors', 'up_or_lose', 'danmaku_survival', 'last_bastion', 'crypt_delver'];
+const WEEKLY_POOL_V1 = WEEKLY_POOL.filter((g) => g !== 'drift_city' && g !== 'road_hopper' && g !== 'sky_stacker' && g !== 'helix_drop' && g !== 'neon_slope' && g !== 'hoop_flick'); // weeks before Drift City launched keep their featured game
 function weeklyGame(wk) { const pool = wk < '2026-12-14' ? WEEKLY_POOL_V1 : WEEKLY_POOL; let h = 0; for (const c of wk) h = (h * 31 + c.charCodeAt(0)) >>> 0; return pool[h % pool.length]; }
 
 async function fetchFirestoreTop(collection, limit) {

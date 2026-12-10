@@ -93,6 +93,13 @@ const GAMES_DB = {
     pitch: 'Roll down an endless neon slope. Don\'t fall.',
     sessionHint: '~1–5 min runs · one more try', vibe: 'quick', live: true, isNew: true,
   },
+  'hoop-flick': {
+    id: 'hoop-flick', name: 'Hoop Flick', url: 'games/hoop-flick/', img: 'covers/hoop-flick.jpg',
+    tags: ['Sports', 'Basketball', '3D', 'Casual'], cat: 'arcade',
+    desc: 'Flick a basketball into the hoop in a 3D arena: swishes score extra, bank shots count, and three in a row sets you on fire. Play the 60-second Arcade or an endless three-miss Streak.',
+    pitch: 'Flick, swish, repeat. 60-second basketball.',
+    sessionHint: '60 s rounds · or endless streak', vibe: 'quick', live: true, isNew: true,
+  },
   'neon-serpent': {
     id: 'neon-serpent', name: 'Neon Serpent', url: 'games/neon-serpent/', img: 'covers/neon-serpent.jpg',
     tags: ['Arcade', 'Classic', 'Action'], cat: 'arcade',
@@ -240,6 +247,10 @@ const HOME_LB_BOARDS = [
   {
     col: 'neon_slope_leaderboard', title: 'Neon Slope', href: 'games/neon-slope/', gid: 'neon-slope',
     unit: (s) => formatLbScore(s) + ' m',
+  },
+  {
+    col: 'hoop_flick_leaderboard', title: 'Hoop Flick', href: 'games/hoop-flick/', gid: 'hoop-flick',
+    unit: (s) => formatLbScore(s) + ' pts',
   },
   {
     col: 'strike_leaderboard', title: 'Nikolympia Strike', href: 'games/strike/', gid: 'nikolympia-strike',
@@ -1017,7 +1028,7 @@ const GAME_FILTERS = [
 ];
 let gameFilter = 'all';
 let gameSearch = '';
-const GRID_ORDER = ['drift-city', 'neon-slope', 'road-hopper', 'helix-drop', 'sky-stacker', 'nikolympia-strike', 'last-bastion', 'pulse-runner', 'astro-rampage', 'crypt-delver', 'shatter-break', 'stack-storm', 'void-survivors', 'neon-serpent', 'fusion-2048', 'survival-danmaku', 'up-or-lose', 'ascension-protocol'];
+const GRID_ORDER = ['drift-city', 'neon-slope', 'hoop-flick', 'road-hopper', 'helix-drop', 'sky-stacker', 'nikolympia-strike', 'last-bastion', 'pulse-runner', 'astro-rampage', 'crypt-delver', 'shatter-break', 'stack-storm', 'void-survivors', 'neon-serpent', 'fusion-2048', 'survival-danmaku', 'up-or-lose', 'ascension-protocol'];
 function filteredGames() {
   let list = Object.values(GAMES_DB).filter((g) => g.live).sort((a, b) => GRID_ORDER.indexOf(a.id) - GRID_ORDER.indexOf(b.id));
   if (gameFilter === 'new') list = list.filter((g) => g.isNew);
@@ -1061,7 +1072,7 @@ function renderAllGamesGrid() {
 }
 
 // ─── ARCADE PROFILE (XP / level / achievements, written by games/nk-arcade.js) ───
-const ACH_TOTALS = { 'drift-city': 13, 'road-hopper': 9, 'sky-stacker': 8, 'helix-drop': 8, 'neon-slope': 7, 'neon-serpent': 11, 'stack-storm': 11, 'shatter-break': 10, 'astro-rampage': 10, 'pulse-runner': 10, 'fusion-2048': 10, 'last-bastion': 10, 'crypt-delver': 10 };
+const ACH_TOTALS = { 'drift-city': 13, 'road-hopper': 9, 'sky-stacker': 8, 'helix-drop': 8, 'neon-slope': 7, 'hoop-flick': 7, 'neon-serpent': 11, 'stack-storm': 11, 'shatter-break': 10, 'astro-rampage': 10, 'pulse-runner': 10, 'fusion-2048': 10, 'last-bastion': 10, 'crypt-delver': 10 };
 const LEVEL_TITLES = [[1, 'Rookie'], [5, 'Challenger'], [10, 'Contender'], [15, 'Elite'], [25, 'Champion'], [40, 'Legend'], [60, 'Mythic']];
 function nkLevel(xp) { return Math.floor(Math.sqrt(xp / 60)) + 1; }
 function nkXpFor(lv) { return (lv - 1) * (lv - 1) * 60; }
@@ -1120,7 +1131,7 @@ function renderGameCard(game, opts = {}) {
   const vibe = game.vibe || 'default';
   const delayAttr = opts.cardIndex != null ? ` style="animation-delay:${Math.min(opts.cardIndex, 12) * 0.04}s"` : '';
   const comp = renderGameCompetitionHtml(game.id);
-  const fresh = game.id === 'road-hopper' || game.id === 'drift-city' || game.id === 'sky-stacker' || game.id === 'helix-drop' || game.id === 'neon-slope';
+  const fresh = game.id === 'road-hopper' || game.id === 'drift-city' || game.id === 'sky-stacker' || game.id === 'helix-drop' || game.id === 'neon-slope' || game.id === 'hoop-flick';
   const pill = game.id === nkDailyFeatured() ? '⭐ 2× XP today' : game.multi ? '👥 Online' : fresh ? '✨ New' : '3D';
   return `<article class="game-card game-card--${vibe} anim-card"${delayAttr}>
     <a href="${game.url}" class="game-card-media" onclick="trackPlay('${game.id}')" aria-label="Play ${game.name}">

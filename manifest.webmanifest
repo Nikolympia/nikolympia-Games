@@ -1,7 +1,7 @@
 {
   "name": "Nikolympia Games",
   "short_name": "Nikolympia",
-  "description": "18 free 3D browser games: drifting, shooters, quick one-tap games and more. Live leaderboards, no install.",
+  "description": "19 free 3D browser games: drifting, shooters, quick one-tap games and more. Live leaderboards, no install.",
   "start_url": "/?source=app",
   "scope": "/",
   "display": "standalone",
