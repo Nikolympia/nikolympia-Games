@@ -23,6 +23,7 @@ export const GAMES = {
   road_hopper:      { legacy: 'road_hopper_leaderboard',      base: 30,   a: 14,  b: 0,    maxAge: 2 * 3600 }, // rows (≤ ~8 hops/s) + 5 per coin
   sky_stacker:      { legacy: 'sky_stacker_leaderboard',      base: 5,    a: 2,   b: 0,    maxAge: 2 * 3600 }, // one slab per drop; each slab slides in from the far edge (≥ ~0.8 s)
   helix_drop:       { legacy: 'helix_drop_leaderboard',       base: 20,   a: 40,  b: 0,    maxAge: 2 * 3600 }, // ≤ ~6.5 rings/s at terminal speed × up to 4 per ring (8 when smashing)
+  neon_slope:       { legacy: 'neon_slope_leaderboard',       base: 20,   a: 26,  b: 0,    maxAge: 2 * 3600 }, // metres = half the world speed (≤ 24 m/s)
   strike:           { legacy: 'strike_leaderboard',           base: 1500, a: 100, b: 0,    maxAge: 1 * 3600 }, // kills*100 + hs*30 + 1000 win
 };
 

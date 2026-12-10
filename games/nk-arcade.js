@@ -19,7 +19,7 @@
   ];
   // Every game on the site, for the "Play next" suggestions at game over.
   const SITE_GAMES = {
-    'drift-city': ['Drift City', '/games/drift-city/', 'action'], 'road-hopper': ['Road Hopper', '/games/road-hopper/', 'arcade'], 'sky-stacker': ['Sky Stacker', '/games/sky-stacker/', 'arcade'], 'helix-drop': ['Helix Drop', '/games/helix-drop/', 'arcade'], 'neon-serpent': ['Neon Serpent', '/games/neon-serpent/', 'arcade'], 'stack-storm': ['Stack Storm', '/games/stack-storm/', 'puzzle'],
+    'drift-city': ['Drift City', '/games/drift-city/', 'action'], 'road-hopper': ['Road Hopper', '/games/road-hopper/', 'arcade'], 'sky-stacker': ['Sky Stacker', '/games/sky-stacker/', 'arcade'], 'helix-drop': ['Helix Drop', '/games/helix-drop/', 'arcade'], 'neon-slope': ['Neon Slope', '/games/neon-slope/', 'arcade'], 'neon-serpent': ['Neon Serpent', '/games/neon-serpent/', 'arcade'], 'stack-storm': ['Stack Storm', '/games/stack-storm/', 'puzzle'],
     'shatter-break': ['Shatter Break', '/games/shatter-break/', 'arcade'], 'astro-rampage': ['Astro Rampage', '/games/astro-rampage/', 'action'],
     'pulse-runner': ['Pulse Runner', '/games/pulse-runner/', 'arcade'], 'fusion-2048': ['Fusion 2048', '/games/fusion-2048/', 'puzzle'],
     'last-bastion': ['Last Bastion', '/games/last-bastion/', 'strategy'], 'crypt-delver': ['Crypt Delver', '/games/crypt-delver/', 'strategy'],

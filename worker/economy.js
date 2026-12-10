@@ -61,7 +61,7 @@ const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(
 // ── Player level (XP) ─────────────────────────────────────────────────────
 // XP only comes from verified runs: capped by what that run could give in the real time it lasted
 // (same formula as the games), once per run ticket, and at most XP_PER_HOUR per player per hour.
-const ARCADE_XP_GAMES = ['drift_city', 'road_hopper', 'sky_stacker', 'helix_drop', 'neon_serpent', 'stack_storm', 'shatter_break', 'astro_rampage', 'pulse_runner', 'fusion_2048', 'last_bastion', 'crypt_delver'];
+const ARCADE_XP_GAMES = ['drift_city', 'road_hopper', 'sky_stacker', 'helix_drop', 'neon_slope', 'neon_serpent', 'stack_storm', 'shatter_break', 'astro_rampage', 'pulse_runner', 'fusion_2048', 'last_bastion', 'crypt_delver'];
 const XP_PER_HOUR = 15000, XP_LEGACY_CAP = 15000;
 export function maxRunXp(game, c, e) {
   if (ARCADE_XP_GAMES.includes(game)) {
