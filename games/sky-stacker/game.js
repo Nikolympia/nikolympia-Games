@@ -67,6 +67,8 @@ import * as THREE from 'three';
     if (!V) return;
     for (const s of stack) root.remove(s.m);
     for (const f of falling) root.remove(f.m);
+    if (cur) root.remove(cur.m);
+    for (const r of rings) root.remove(r.l); rings.length = 0;
     stack = []; falling = []; cur = null; score = 0; combo = 0; bestCombo = 0; perfects = 0; dead = false; camY = 0;
     hue0 = Math.random() * 360;
     // base pillar
@@ -190,7 +192,7 @@ import * as THREE from 'three';
     const top = stack[stack.length - 1];
     camY += ((top.y + (dead ? 0 : 1)) - camY) * Math.min(1, dt * 3);
     const aspect = V.camera.aspect || 1.6;
-    const k = aspect < 1 ? 1.25 : 0.82;
+    const k = aspect < 1 ? Math.min(2.4, 1.02 / aspect) : 0.82;   // tall phone screens need the camera further back
     // when the run ends, pull back to show the whole tower
     const zoom = dead ? Math.max(1, (top.y + 6) / 9) : 1;
     V.camera.position.set(9 * k * zoom, camY + 7.5 * k * zoom, 9 * k * zoom);
