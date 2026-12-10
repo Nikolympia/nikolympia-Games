@@ -152,13 +152,60 @@ import NK3D from '../nk3d.js';
     up: { x: 0, y: 0, w: 120, h: 30 }, sell: { x: 0, y: 0, w: 120, h: 30 },
   };
   const inR = (p, r) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
-  A.canvas.addEventListener('pointermove', (e) => { const o = A.toOverlay(e.clientX, e.clientY); hover = o.y > UIY ? null : A.toLogical(e.clientX, e.clientY); });
+  // ── phones held upright: turn the battlefield 90° so it fills the screen, and use a touch bar at the bottom ──
+  const portrait = () => { const b = A.stage.getBoundingClientRect(); return b.height > b.width * 1.05; };
+  let pb = null, pbKey = '';
+  function cycleSpeed() { speed = speed === 1 ? 2 : speed === 2 ? 3 : 1; A.sfx('click'); }
+  function portraitBar(on) {
+    if (!pb) {
+      pb = document.createElement('div'); pb.className = 'lb-pbar';
+      ['pointerdown', 'touchstart', 'mousedown'].forEach((ev) => pb.addEventListener(ev, (e) => e.stopPropagation()));
+      pb.addEventListener('click', (e) => {
+        const b = e.target.closest('button'); if (!b || A.state !== 'playing') return;
+        const a = b.dataset.a;
+        if (a === 'tower') { buildType = b.dataset.k; selected = null; A.sfx('click'); }
+        else if (a === 'wave') startWave();
+        else if (a === 'speed') cycleSpeed();
+        else if (a === 'up' && selected) upgrade(selected);
+        else if (a === 'sell' && selected) sell(selected);
+        else if (a === 'close') selected = null;
+        pbKey = '';
+      });
+      A.stage.appendChild(pb);
+      const st = document.createElement('style');
+      st.textContent = `.lb-pbar{position:absolute;left:6px;right:6px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:7;background:linear-gradient(180deg,rgba(28,25,23,.93),rgba(12,10,9,.97));border:1px solid #78350f;border-radius:14px;padding:8px;color:#fff;font:12px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.lb-pbar button{font:800 12px system-ui;color:#fff;border-radius:9px;border:1px solid rgba(255,255,255,.1);background:#292524;min-height:38px;touch-action:manipulation}
+.lb-tw{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.lb-tw button{display:flex;align-items:center;gap:6px;padding:4px 7px;text-align:left}.lb-tw button.on{border-color:#fb923c;background:#78350f}.lb-tw i{width:12px;height:12px;border-radius:50%;flex:none}.lb-tw small{display:block;font-weight:800}.lb-tw small.no{color:#f87171}.lb-tw small.ok{color:#fde047}
+.lb-row{display:flex;gap:5px;margin-top:6px}.lb-row .wave{flex:1;background:linear-gradient(#f97316,#9a3412);border:none}.lb-row .wave.busy{background:#334155}.lb-row .spd{min-width:54px}.lb-row .spd.on{background:#0e7490}
+.lb-sel{display:flex;align-items:center;gap:8px;margin-bottom:6px;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,.05)}.lb-sel b{font-size:13px}.lb-sel span{opacity:.65;font-size:11px;display:block}.lb-sel .grow{flex:1}.lb-sel .up{background:#16a34a}.lb-sel .up.no{background:#7f1d1d}.lb-sel .sell{background:#92400e}
+.lb-hint{margin:0 0 6px;text-align:center;font-weight:700;color:#fde047}`;
+      document.head.appendChild(st);
+    }
+    pb.style.display = on ? '' : 'none';
+    if (!on) return;
+    const sel = selected, uc = sel ? upCost(sel) : 0;
+    const key = [gold, buildType, wave, waveActive, spawnQ.length, Math.ceil(betweenT), speed, sel && towers.indexOf(sel), sel && sel.lvl].join('|');
+    if (key === pbKey) return; pbKey = key;
+    let h = '';
+    if (wave === 0) h += `<p class="lb-hint">Pick a tower, tap the grass to build, then start wave 1.</p>`;
+    if (sel) {
+      const s2 = towerStats(sel), max = sel.lvl >= 3;
+      h += `<div class="lb-sel"><div class="grow"><b style="color:${TOWERS[sel.type].color}">${TOWERS[sel.type].name} · Tier ${sel.lvl + 1}</b><span>${sel.type === 'laser' ? `${Math.round(s2.dps)} dps · range ${Math.round(s2.range)}` : `${Math.round(s2.dmg)} dmg · ${s2.rate.toFixed(1)}/s · rng ${Math.round(s2.range)}`}</span></div>
+        <button data-a="up" class="up ${!max && gold < uc ? 'no' : ''}">${max ? 'MAX' : `⬆ ${uc}g`}</button><button data-a="sell" class="sell">+${sellVal(sel)}g</button><button data-a="close">✕</button></div>`;
+    }
+    h += `<div class="lb-tw">${TKEYS.map((k) => { const b = TOWERS[k]; return `<button data-a="tower" data-k="${k}" class="${buildType === k ? 'on' : ''}"><i style="background:${b.color}"></i><span>${b.name}<small class="${gold >= b.cost ? 'ok' : 'no'}">${b.cost}g</small></span></button>`; }).join('')}</div>`;
+    const busy = waveActive && spawnQ.length;
+    h += `<div class="lb-row"><button data-a="wave" class="wave ${busy ? 'busy' : ''}">${wave === 0 ? '▶ Start wave 1' : waveActive ? (spawnQ.length ? `Wave ${wave} incoming` : `▶ Call wave ${wave + 1}`) : `▶ Wave ${wave + 1} (${Math.ceil(betweenT)}s)`}</button><button data-a="speed" class="spd ${speed > 1 ? 'on' : ''}">${speed}×</button></div>`;
+    pb.innerHTML = h;
+  }
+  A.canvas.addEventListener('pointermove', (e) => { const o = portrait() ? { y: 0 } : A.toOverlay(e.clientX, e.clientY); hover = o.y > UIY ? null : A.toLogical(e.clientX, e.clientY); });
   A.canvas.addEventListener('pointerdown', (e) => {
     if (A.state !== 'playing') return;
-    const o = A.toOverlay(e.clientX, e.clientY);
+    const port = portrait();
+    const o = port ? { x: -1, y: -1 } : A.toOverlay(e.clientX, e.clientY);
     const p = A.toLogical(e.clientX, e.clientY);
     hover = o.y > UIY ? null : p;
-    if (selected) {
+    if (selected && !port) {
       const pr = selPanel();
       if (inR(o, pr.up)) { upgrade(selected); return; }
       if (inR(o, pr.sell)) { sell(selected); return; }
@@ -456,6 +503,7 @@ import NK3D from '../nk3d.js';
     if (builtFor !== A.mode || !S3.pathGroup.children.length) buildMap();
     const now = performance.now() / 1000;
     if (!towers) {
+      if (pb) portraitBar(false);
       V.orbit(dt, 0.04);
       for (const [k, g] of S3.towers) { S3.sc.remove(g); S3.towers.delete(k); }
       for (const [k, g] of S3.enemies) { S3.sc.remove(g); g.m.dispose(); S3.enemies.delete(k); }
@@ -463,7 +511,9 @@ import NK3D from '../nk3d.js';
       V.render(dt);
       return;
     }
-    if (V.cam.yaw !== 0) V.setYaw(0);
+    const port = portrait();
+    if (V.cam.yaw !== (port ? -90 : 0)) { V.setFrame(port ? W / 2 - 90 : W / 2, port ? UIY / 2 + 10 : 300, port ? W + 20 : W + 40, port ? UIY + 60 : 640); V.setYaw(port ? -90 : 0); }
+    portraitBar(port && A.state === 'playing');
     // towers
     const tseen = new Set();
     for (const t of towers) {
@@ -527,6 +577,7 @@ import NK3D from '../nk3d.js';
       c.fillStyle = e.hp / e.max > 0.5 ? '#4ade80' : e.hp / e.max > 0.25 ? '#facc15' : '#f87171';
       c.fillRect(sp.x - w / 2, sp.y, w * Math.max(0, e.hp / e.max), 4);
     }
+    if (port) { V.drawFloaters(c, 1.2); return; }
     if (selected) {
       const s2 = towerStats(selected);
       const pr = selPanel();
