@@ -109,7 +109,11 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     await Promise.all(ids.map((id) => loadCar(id).then((m) => { got[id] = m; done++; pCars = done / ids.length; progress(); })));
     carModels = got;
     traffic = new Traffic(V.scene, ['skipjack', 'quickstep', 'broadside', 'windshift'].map((id) => carModels[id]), V.quality === 'high' ? 18 : 10);
-    sky = new Sky(); sky.scale.setScalar(2400); sky.renderOrder = -1; sky.material.depthTest = false; sky.frustumCulled = false; V.scene.add(sky);
+    sky = new Sky();
+    // Sky.js gets far brighter than the city at high sun: give it its own gain so a midday sky stays blue, not white
+    sky.material.uniforms.skyGain = { value: 1 };
+    sky.material.fragmentShader = sky.material.fragmentShader.replace('uniform float mieDirectionalG;', 'uniform float mieDirectionalG;\n\t\tuniform float skyGain;').replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( retColor * skyGain, 1.0 );');
+    sky.scale.setScalar(2400); sky.renderOrder = -1; sky.material.depthTest = false; sky.frustumCulled = false; V.scene.add(sky);
     minimap = world.drawMinimap(360);
     fx = makeFx(V.scene);
     const gGeo = new THREE.TorusGeometry(9, 0.45, 12, 48);
@@ -140,17 +144,17 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     V.setSky(SKY[mode] || 'venice_sunset', { bg: false }).catch(() => {});   // HDR = reflections and soft light only
     if (sky) {
       const u = sky.material.uniforms;
-      u.turbidity.value = t.turb; u.rayleigh.value = t.ray; u.mieCoefficient.value = t.mie; u.mieDirectionalG.value = 0.8;
+      u.skyGain.value = t.gain || 1; u.turbidity.value = t.turb; u.rayleigh.value = t.ray; u.mieCoefficient.value = t.mie; u.mieDirectionalG.value = 0.8;
       const phi = THREE.MathUtils.degToRad(90 - t.elev), theta = THREE.MathUtils.degToRad(t.azim);
       u.sunPosition.value.setFromSphericalCoords(1, phi, theta);
       sunDir.copy(u.sunPosition.value); if (sunDir.y < 0.25) sunDir.y = nightMode ? 0.8 : 0.25; sunDir.normalize();
       V.scene.background = nightMode ? new THREE.Color(0x05070d) : null;
       sky.visible = !nightMode;
     }
-    V.scene.fog = new THREE.Fog(t.fog, nightMode ? 220 : 380, nightMode ? 1400 : 2200);
+    V.scene.fog = new THREE.Fog(t.fog, t.fogNear || (nightMode ? 220 : 380), t.fogFar || (nightMode ? 1400 : 2200));
     V.sun.intensity = t.sunI; V.sun.color.set(t.sun);
     V.hemi.intensity = nightMode ? 0.16 : 0.35;
-    V.renderer.toneMappingExposure = nightMode ? 1.05 : mode === 'free' ? 0.85 : 0.75;
+    V.renderer.toneMappingExposure = t.exp || (nightMode ? 1.05 : 0.75);
     world.setNight(nightMode);
     if (traffic) traffic.setLights(nightMode);
     if (carMesh) for (const m of carMesh.lights) m.emissiveIntensity = nightMode ? (m.userData.head ? 4 : 2.5) : (m.userData.head ? 0.4 : 0.6);
@@ -218,8 +222,8 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
   const TOD = {
     rush:  { elev: 6, azim: -125, turb: 9, ray: 2.6, mie: 0.006, fog: 0xe3a37c, sun: 0xffb98a, sunI: 2.3 },
     night: { elev: -14, azim: 60, turb: 2, ray: 0.4, mie: 0.002, fog: 0x0a0f1c, sun: 0x8aa6ff, sunI: 0.22 },
-    free:  { elev: 42, azim: -140, turb: 4, ray: 1.4, mie: 0.004, fog: 0xbfd2e3, sun: 0xfff6ea, sunI: 2.9 },
-    race:  { elev: 24, azim: 150, turb: 6, ray: 1.8, mie: 0.005, fog: 0xd6d2c4, sun: 0xffe2bf, sunI: 2.7 },
+    free:  { elev: 38, azim: -140, turb: 2.2, ray: 2.2, mie: 0.0025, fog: 0x9db6d3, sun: 0xfff3e2, sunI: 3.1, fogNear: 520, fogFar: 2600, exp: 0.7, gain: 0.38 },
+    race:  { elev: 24, azim: 150, turb: 3.5, ray: 2.2, mie: 0.0035, fog: 0xb4bfcc, sun: 0xffe2bf, sunI: 2.9, fogNear: 480, fogFar: 2500, exp: 0.7, gain: 0.45 },
   };
   function spawnPlayer() {
     const spec = CARS.find((c) => c.id === save.car && owned.includes(c.id)) || CARS[0];

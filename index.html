@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
   <title>Nikolympia — Game hub · Play free browser games now</title>
-  <meta name="description" content="13 free browser games in real 3D with live global leaderboards: snake, falling blocks, brick breaker, space shooter, runner, 2048, tower defense, roguelike and more. No install — level up across every game.">
+  <meta name="description" content="14 free browser games in real 3D with live global leaderboards: open-world drifting, 3D multiplayer shooter, snake, falling blocks, brick breaker, space shooter, runner, 2048, tower defense, roguelike and more. No install — level up across every game.">
   <meta name="keywords" content="game hub, play now, free games, browser games, online games, html5 games, nikolympia, idle games, roguelike, leaderboards">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
   <meta property="og:title" content="Nikolympia — Game hub · Play now (free browser games)">
@@ -31,7 +31,7 @@
       <button class="nav-toggle" aria-label="Menu" onclick="document.querySelector('.nav-links').classList.toggle('open')">&#9776;</button>
       <label class="nav-search" title="Search games">
         <span aria-hidden="true">&#128269;</span>
-        <input type="search" id="nav-search" placeholder="Search 13 games…" aria-label="Search games" autocomplete="off">
+        <input type="search" id="nav-search" placeholder="Search 14 games…" aria-label="Search games" autocomplete="off">
       </label>
       <ul class="nav-links">
         <li><a href="index.html" class="active">Home</a></li>
@@ -50,7 +50,7 @@
     <div class="spotlight-inner">
       <div class="spot-stage" id="spot-stage" aria-live="polite"></div>
       <aside class="spot-side">
-        <p class="spot-kicker">13 free games · real 3D · live leaderboards · no install</p>
+        <p class="spot-kicker" id="spot-kicker">14 free games · real 3D · live leaderboards · no install</p>
         <h1 class="spot-headline">Pick a game.<span> Steal #1.</span></h1>
         <div class="spot-list" id="spot-list"></div>
         <a href="#games" class="spot-all">Browse all games &#8595;</a>
@@ -117,6 +117,10 @@
         The site is supported by advertising (Google AdSense) so the games stay free — see our <a href="privacy.html">Privacy Policy</a> for how ads and cookies work.
       </p>
       <div class="home-game-blurbs">
+        <article class="home-game-blurb">
+          <h3>Drift City</h3>
+          <p>Open-world 3D drifting in a real-textured city: chain drifts for multipliers, launch off ramps, beat speed traps, race your own ghost in Time Attack and buy six cars in the garage.</p>
+        </article>
         <article class="home-game-blurb">
           <h3><a href="game.html">Void Survivors</a></h3>
           <p>Survival roguelike: waves of enemies, evolving weapons, bosses every 10 levels. Sessions are a few minutes to much longer if you’re good. Scores post to a global board.</p>
@@ -213,7 +217,7 @@
         </div>
         <div class="faq-item">
           <dt>What are XP and levels?</dt>
-          <dd>Every run in the arcade games earns XP toward one shared player level, and each game has its own achievements. The daily featured game gives double XP. Progress is saved in your browser.</dd>
+          <dd>Every run in the arcade games earns XP toward one shared player level, and each game has its own achievements. The daily featured game gives double XP. Your level is checked and kept on our score server, so it follows your account and can’t be faked.</dd>
         </div>
         <div class="faq-item">
           <dt>Why are there ads?</dt>

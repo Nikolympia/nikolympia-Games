@@ -404,7 +404,7 @@ function bumpPlayStreak() {
   }
 }
 
-const SPOT_ORDER = () => { const f = nkDailyFeatured(); return ['nikolympia-strike', f, 'last-bastion', 'pulse-runner', 'astro-rampage', 'void-survivors', 'crypt-delver', 'fusion-2048'].filter((v, i, a) => a.indexOf(v) === i).slice(0, 6); };
+const SPOT_ORDER = () => { const f = nkDailyFeatured(); return ['drift-city', 'nikolympia-strike', f, 'last-bastion', 'pulse-runner', 'astro-rampage', 'void-survivors', 'crypt-delver', 'fusion-2048'].filter((v, i, a) => a.indexOf(v) === i).slice(0, 6); };
 let spotIdx = 0, spotTimer = null;
 function renderSpotlight() {
   const stage = document.getElementById('spot-stage'), list = document.getElementById('spot-list');
