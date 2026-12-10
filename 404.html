@@ -5,33 +5,50 @@
   <meta name="viewport" content="width=device-width,initial-scale=1.0">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">
   <title>Page not found — Nikolympia Games</title>
-  <meta name="description" content="This page could not be found. Return to Nikolympia Games.">
-  <link rel="stylesheet" href="site.css">
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6748990540318826" crossorigin="anonymous"></script>
+  <meta name="description" content="This page could not be found. Pick one of our free browser games instead.">
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="/site.css">
+  <style>
+    .nf-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;max-width:980px;margin:2rem auto 0;text-align:left}
+    .nf-grid a{display:block;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);color:inherit;text-decoration:none;transition:transform .15s,border-color .15s}
+    .nf-grid a:hover{transform:translateY(-3px);border-color:rgba(46,230,200,.5)}
+    .nf-grid img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+    .nf-grid b{display:block;padding:.55rem .75rem .65rem;font-size:.95rem}
+  </style>
 </head>
 <body>
 
   <nav class="site-nav">
     <div class="nav-inner">
-      <a href="index.html" class="nav-logo">NIKOLYMPIA</a>
+      <a href="/" class="nav-logo">NIKOLYMPIA</a>
       <ul class="nav-links" style="display:flex">
-        <li><a href="index.html">Home</a></li>
-        <li><a href="index.html#games">Games</a></li>
-        <li><a href="privacy.html">Privacy</a></li>
-        <li><a href="contact.html">Contact</a></li>
+        <li><a href="/">Home</a></li>
+        <li><a href="/#games">Games</a></li>
+        <li><a href="/leaderboards.html">Leaderboards</a></li>
+        <li><a href="/contact.html">Contact</a></li>
       </ul>
     </div>
   </nav>
 
   <div class="page-header">
     <h1>404</h1>
-    <p>That page isn’t here — maybe it moved or the link was mistyped.</p>
+    <p>That page isn’t here — maybe it moved or the link was mistyped. Here are some games instead.</p>
   </div>
 
   <div class="page-body" style="text-align:center">
-    <p><a href="index.html" class="btn btn-purple">Back to games</a></p>
+    <p><a href="/" class="btn btn-purple">All games</a></p>
+    <div class="nf-grid">
+      <a href="/games/drift-city/"><img src="/covers/sm/drift-city.webp" alt="" width="480" height="270"><b>Drift City</b></a>
+      <a href="/games/strike/"><img src="/covers/sm/nikolympia-strike.webp" alt="" width="480" height="270"><b>Nikolympia Strike</b></a>
+      <a href="/games/last-bastion/"><img src="/covers/sm/last-bastion.webp" alt="" width="480" height="270"><b>Last Bastion</b></a>
+      <a href="/games/pulse-runner/"><img src="/covers/sm/pulse-runner.webp" alt="" width="480" height="270"><b>Pulse Runner</b></a>
+      <a href="/game.html"><img src="/covers/sm/void-survivors.webp" alt="" width="480" height="270"><b>Void Survivors</b></a>
+      <a href="/games/crypt-delver/"><img src="/covers/sm/crypt-delver.webp" alt="" width="480" height="270"><b>Crypt Delver</b></a>
+      <a href="/games/stack-storm/"><img src="/covers/sm/stack-storm.webp" alt="" width="480" height="270"><b>Stack Storm</b></a>
+      <a href="/games/fusion-2048/"><img src="/covers/sm/fusion-2048.webp" alt="" width="480" height="270"><b>Fusion 2048</b></a>
+    </div>
     <p style="margin-top:1.5rem;font-size:.85rem;color:var(--text-dim)">
-      <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
+      <a href="/contact.html">Contact</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a>
     </p>
   </div>
 
