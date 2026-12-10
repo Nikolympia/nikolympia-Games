@@ -267,6 +267,9 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
   // ── garage (menu) ──
   function renderGarage() {
     if (!A.menuExtra) return;
+    // on wide screens the garage lives in the right column, so Play stays on screen under the modes
+    const right = document.querySelector('.nk-menu-right');
+    if (right && !A.menuExtra.dataset.moved && window.innerWidth > 720) { A.menuExtra.dataset.moved = '1'; A.menuExtra.classList.add('dc-garage-col'); right.appendChild(A.menuExtra); }
     const sel = CARS.find((c) => c.id === save.car) || CARS[0];
     const bar = (v, max) => `<i style="display:inline-block;height:6px;width:${Math.round(v / max * 70)}px;background:#22d3ee;border-radius:3px;vertical-align:middle"></i>`;
     A.menuExtra.innerHTML = `<span class="nk-label">Garage · 🪙 ${coins.toLocaleString()} coins</span>

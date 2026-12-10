@@ -141,3 +141,5 @@ button{font:inherit;color:inherit;cursor:pointer}
 .nk-next-card{display:flex;flex-direction:column;gap:.3rem;width:118px;text-decoration:none;color:#e8f1f4;font-size:.78rem;font-weight:600}
 .nk-next-card img{width:118px;height:66px;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,.1)}
 .nk-next-card:hover img{border-color:#5ef2d6}
+/* keep Play reachable when a menu (modes, garage, upgrades) is taller than the screen */
+#nk-play{position:sticky;bottom:.6rem;z-index:3}

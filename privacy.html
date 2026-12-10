@@ -32,7 +32,7 @@
 
   <div class="page-header">
     <h1>Privacy Policy</h1>
-    <p>Last updated: March 23, 2026</p>
+    <p>Last updated: December 10, 2026</p>
   </div>
 
   <div class="page-body">
@@ -50,15 +50,19 @@
     <h3>1.2 Information Collected Automatically</h3>
     <ul>
       <li><strong>Game Data:</strong> Your game scores, survival time, levels reached, and other gameplay metrics may be collected for global leaderboards.</li>
-      <li><strong>Local Storage:</strong> We use your browser's localStorage to save game progress, settings, unlocked content, and upgrade purchases. This data stays on your device and is not transmitted to our servers (except leaderboard scores).</li>
+      <li><strong>Local Storage:</strong> We use your browser's localStorage to save game progress, settings, unlocked content, and upgrade purchases. Most of this stays on your device. Leaderboard scores, coins, unlocks bought with coins, and your player level are kept on our own score server so they cannot be tampered with (see Section 1.4).</li>
       <li><strong>Log Data:</strong> When you visit the Site, our servers may automatically collect standard log information including your IP address, browser type, operating system, referring URL, pages visited, and the date and time of your visit.</li>
       <li><strong>Device Information:</strong> We may collect information about the device you use to access the Site, including the device type, screen resolution, and whether you are using a mobile or desktop browser.</li>
     </ul>
 
     <h3>1.3 Google Firebase (authentication and cloud data)</h3>
     <p>If you use <strong>optional sign-in</strong> (for example Google or email through Firebase Authentication), Google processes authentication data according to <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Google’s Privacy Policy</a>. Identifiers may include your account email, a unique user ID, and sign-in metadata.</p>
-    <p>We use <strong>Google Cloud Firestore</strong> (Firebase) to store account-related information you generate on the Site, such as display name, avatar choice, liked games, play statistics, and cloud-synced game save data where a game supports it. <strong>Leaderboard entries</strong> you submit may also be stored in our Firebase database (display name and score-related fields).</p>
+    <p>We use <strong>Google Cloud Firestore</strong> (Firebase) to store account-related information you generate on the Site, such as display name, avatar choice, liked games, play statistics, and cloud-synced game save data where a game supports it. Older leaderboard entries were stored in Firebase before we moved scores to our own score server (Section 1.4).</p>
     <p>You can sign out, clear local browser data, and <a href="contact.html">contact us</a> to request deletion of cloud data associated with your account where applicable.</p>
+
+    <h3>1.4 Our score server (Cloudflare)</h3>
+    <p>Leaderboards, weekly challenges, play counts, ratings, in-game coins and unlocks, and player levels are stored on our own server, which runs on <strong>Cloudflare Workers</strong>. When you play, the server issues a signed run ticket and checks each score against the real time you played, so fake scores are rejected. It stores the display name you choose, your scores and run times, and either a random device ID kept in your browser or your account ID if you are signed in.</p>
+    <p>To stop spam and cheating we use your IP address to rate-limit requests. For ratings and one-time imports we store only a <strong>one-way keyed hash</strong> of your IP address, never the address itself. Cloudflare processes requests under the <a href="https://www.cloudflare.com/privacypolicy/" target="_blank" rel="noopener">Cloudflare Privacy Policy</a>.</p>
 
     <h2>2. Cookies and Tracking Technologies</h2>
 
@@ -104,7 +108,7 @@
     <ul>
       <li><strong>Google Firebase / Firestore:</strong> Optional authentication, account profiles, synced preferences, and leaderboard and game-related data stored in our Firebase project (see Section 1.3).</li>
       <li><strong>Google AdSense:</strong> Serving advertisements (see Section 3).</li>
-      <li><strong>Dreamlo (optional fallback):</strong> Some game builds may send leaderboard display names and scores to dreamlo.com when Firebase is unavailable (for example certain local or legacy setups).</li>
+      <li><strong>Cloudflare:</strong> Hosting the Site and running our score server (see Section 1.4).</li>
       <li><strong>FormSubmit:</strong> Processing contact form submissions.</li>
     </ul>
     <p>These third parties have their own privacy policies governing how they use your information.</p>
@@ -112,7 +116,7 @@
     <h2>6. Data Retention</h2>
     <ul>
       <li><strong>Local game data:</strong> Stored indefinitely in your browser's localStorage until you clear your browser data.</li>
-      <li><strong>Leaderboard and Firebase data:</strong> Retained in Firebase (or legacy leaderboard services) for as long as those features are offered, unless you ask us to delete account-linked data where feasible.</li>
+      <li><strong>Leaderboard, coin and level data:</strong> Retained on our score server (and older entries in Firebase) for as long as those features are offered, unless you ask us to delete data linked to your name or account where feasible. Weekly challenge boards are kept so past winners stay visible.</li>
       <li><strong>Contact form data:</strong> Retained for as long as necessary to respond to your inquiry, then deleted.</li>
       <li><strong>Server logs:</strong> Typically retained for up to 90 days.</li>
     </ul>
