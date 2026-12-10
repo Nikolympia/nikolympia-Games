@@ -118,10 +118,12 @@ import * as THREE from 'three';
       rail: std(C.rail), railSide: std(C.railSide), steel: std(C.steel, { metalness: 0.7, roughness: 0.35 }), sleeper: std(C.sleeper),
       trunk: std(C.trunk), leafA: std(C.leafA), leafB: std(C.leafB), rock: std(C.rock, { roughness: 0.7 }), log: std(C.log), logEnd: std(C.logEnd), pad: std(C.pad),
       dark: std(0x1f2328, { roughness: 0.5 }), glass: std(0x9fd8ff, { roughness: 0.1, metalness: 0.2 }), lamp: new THREE.MeshBasicMaterial({ color: 0xfff3b0 }),
-      tail: new THREE.MeshBasicMaterial({ color: 0xff3b3b }), coin: std(0xffd447, { metalness: 0.9, roughness: 0.25, emissive: 0x7a5200, emissiveIntensity: 0.35 }),
+      tail: new THREE.MeshBasicMaterial({ color: 0xff3b3b }), coin: std(0xffd447, { metalness: 0.45, roughness: 0.3, emissive: 0xb07a00, emissiveIntensity: 0.55 }),
       sigOff: std(0x3a0b0b), sigOn: new THREE.MeshBasicMaterial({ color: 0xff2a2a }), white: std(0xffffff), black: std(0x111111), foam: std(0xe8f6ff, { roughness: 0.3 }),
       fur: std(0xff9a3c, { roughness: 0.7 }), belly: std(0xfff4e0, { roughness: 0.8 }), nose: std(0x2a1a12),
     };
+    // rippling water: a scrolling normal map over the river colour
+    try { const wm = V.mat('waternormal', { color: C.water, roughness: 0.12, metalness: 0.1, repeat: [7, 0.8], normal: 0.7 }); wm.emissive = new THREE.Color(0x0a3a66); wm.emissiveIntensity = 0.25; M.water = wm; } catch (_) {}
     G = {
       tile: new THREE.BoxGeometry(T, 0.5, T), side: new THREE.BoxGeometry(T * 9, 0.5, T),
       dash: new THREE.BoxGeometry(0.7, 0.02, 0.12), trunk: new THREE.BoxGeometry(0.45, 0.9, 0.45),
@@ -307,6 +309,19 @@ import * as THREE from 'three';
       parts.push({ m, vx: (Math.random() - 0.5) * sp, vy: Math.random() * sp * 0.9 + 2, vz: (Math.random() - 0.5) * sp, life: 0.8 + Math.random() * 0.4 });
     }
   }
+  // train horn: two slightly detuned saw tones (follows the site's mute switch)
+  let ac = null;
+  function horn() {
+    try { if (JSON.parse(localStorage.getItem('nk_muted') || 'false')) return; } catch (_) {}
+    try {
+      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const t = ac.currentTime, f = new BiquadFilterNode(ac, { type: 'lowpass', frequency: 1400 }), g = ac.createGain();
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.07, t + 0.05); g.gain.setValueAtTime(0.07, t + 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.0);
+      f.connect(g); g.connect(ac.destination);
+      for (const hz of [311, 370]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz; o.connect(f); o.start(t); o.stop(t + 1.05); }
+    } catch (_) {}
+  }
   function updateParts(dt) {
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; p.life -= dt; p.vy -= 18 * dt;
@@ -465,7 +480,7 @@ import * as THREE from 'three';
         if (!tn.active) {
           tn.t -= dt;
           tn.warn = tn.t < 1.4 ? 1 : 0;
-          if (tn.t <= 0) { tn.active = true; tn.x = -tn.dir * (WRAP + 6); tn.mesh.visible = true; tn.mesh.rotation.y = tn.dir > 0 ? 0 : Math.PI; if (Math.abs(row.r - pl.row) < 8) A.sfx('power'); }
+          if (tn.t <= 0) { tn.active = true; tn.x = -tn.dir * (WRAP + 6); tn.mesh.visible = true; tn.mesh.rotation.y = tn.dir > 0 ? 0 : Math.PI; if (Math.abs(row.r - pl.row) < 8) horn(); }
         } else {
           tn.x += tn.dir * 26 * dt;
           tn.mesh.position.x = at(tn.x);
@@ -475,6 +490,7 @@ import * as THREE from 'three';
       }
     }
     updateParts(dt);
+    if (M.water.normalMap) { M.water.normalMap.offset.x += dt * 0.03; M.water.normalMap.offset.y += dt * 0.012; }
     if (dead) {
       dead.t += dt;
       const b = pl.mesh.userData.body;
