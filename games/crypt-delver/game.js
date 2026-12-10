@@ -55,6 +55,45 @@ import NK3D from '../nk3d.js';
   const at = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH ? 1 : map[y][x]);
 
   function say(msg, col) { log.unshift({ msg, col: col || '#e5e7eb', t: turn }); if (log.length > 6) log.pop(); }
+  // ── phones held upright: the canvas side panel would cover the map, so use a bottom touch panel instead ──
+  const portrait = () => { const b = A.stage.getBoundingClientRect(); return b.height > b.width * 1.05; };
+  let mp = null, mpLast = '';
+  function mobilePanel() {
+    const on = portrait() && A.state === 'playing' && !!pl;
+    if (!mp) {
+      mp = document.createElement('div'); mp.className = 'cd-mpanel';
+      mp.innerHTML = `<div class="cd-mp-top"><b class="cd-mp-floor"></b><span class="cd-mp-stats"></span></div>
+        <div class="cd-mp-bar"><i class="hp"></i><span></span></div><div class="cd-mp-bar xp"><i class="xp"></i><span></span></div>
+        <div class="cd-mp-btns">${BTNS.map((b, i) => `<button type="button" data-i="${i}" style="--c:${b.col}"></button>`).join('')}</div>
+        <p class="cd-mp-log"></p>`;
+      mp.querySelectorAll('button').forEach((el) => el.addEventListener('click', (e) => { e.stopPropagation(); if (A.state === 'playing') BTNS[+el.dataset.i].fn(); }));
+      ['pointerdown', 'touchstart', 'mousedown'].forEach((ev) => mp.addEventListener(ev, (e) => e.stopPropagation()));
+      A.stage.appendChild(mp);
+    }
+    mp.style.display = on ? '' : 'none';
+    if (!on) return;
+    const key = [floor, pl.hp, pl.max, pl.xp, pl.next, pl.atk, pl.def, pl.gold, kills, pl.pot, pl.blast, pl.blink, pl.mapsc, pl.lvl, log[0] && log[0].msg].join('|');
+    if (key === mpLast) return; mpLast = key;
+    mp.querySelector('.cd-mp-floor').textContent = `Floor ${floor} · Lv ${pl.lvl}`;
+    mp.querySelector('.cd-mp-stats').textContent = `⚔ ${pl.atk}  🛡 ${pl.def}  🪙 ${pl.gold}  ☠ ${kills}`;
+    const low = pl.hp / pl.max < 0.3;
+    const [hb, xb] = mp.querySelectorAll('.cd-mp-bar');
+    hb.querySelector('i').style.width = Math.max(0, 100 * pl.hp / pl.max) + '%'; hb.querySelector('i').classList.toggle('low', low);
+    hb.querySelector('span').textContent = `HP ${Math.max(0, Math.floor(pl.hp))}/${pl.max}`;
+    xb.querySelector('i').style.width = Math.max(0, 100 * pl.xp / pl.next) + '%'; xb.querySelector('span').textContent = `XP ${Math.floor(pl.xp)}/${pl.next}`;
+    mp.querySelectorAll('button').forEach((el, i) => { el.textContent = BTNS[i].label(); });
+    const l = log[0]; const lg = mp.querySelector('.cd-mp-log'); lg.textContent = l ? l.msg : ''; lg.style.color = l ? l.col : '';
+  }
+  (function css() {
+    const st = document.createElement('style');
+    st.textContent = `.cd-mpanel{position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:7;background:linear-gradient(180deg,rgba(18,15,22,.9),rgba(11,9,14,.96));border:1px solid #78350f;border-radius:14px;padding:10px 10px 8px;color:#fff;font:13px system-ui,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.cd-mp-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}.cd-mp-floor{color:#f59e0b;font-size:16px;font-weight:900}.cd-mp-stats{font-weight:700;opacity:.9;white-space:nowrap}
+.cd-mp-bar{position:relative;height:16px;border-radius:8px;background:rgba(255,255,255,.08);margin:4px 0;overflow:hidden}.cd-mp-bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#15803d,#4ade80);transition:width .2s}.cd-mp-bar i.low{background:linear-gradient(90deg,#9f1239,#f43f5e)}.cd-mp-bar i.xp{background:linear-gradient(90deg,#6d28d9,#c084fc)}
+.cd-mp-bar span{position:relative;font-size:11px;font-weight:800;padding-left:8px;line-height:16px;text-shadow:0 1px 2px #000}.cd-mp-bar.xp{height:13px}.cd-mp-bar.xp span{font-size:10px;line-height:13px}
+.cd-mp-btns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.cd-mp-btns button{min-height:40px;border-radius:9px;border:1px solid var(--c);background:rgba(255,255,255,.05);color:var(--c);font:800 12.5px system-ui;touch-action:manipulation}.cd-mp-btns button:active{background:rgba(255,255,255,.16)}
+.cd-mp-log{margin:7px 2px 0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:15px}`;
+    document.head.appendChild(st);
+  })();
 
   A.onStart = function () {
     pl = { x: 0, y: 0, hp: 30, max: 30, atk: 5, def: 1, lvl: 1, xp: 0, next: 20, gold: 0, pot: 2, blast: 1, blink: 1, mapsc: 0, weapon: 'Rusty Dagger', armor: 'Rags', regen: 0, cursed: 0 };
@@ -375,8 +414,11 @@ import NK3D from '../nk3d.js';
   A.onTap = function (x, y, ev) {
     // side panel buttons (screen overlay), then the board (3D pick)
     const o = ev ? A.toOverlay(ev.clientX, ev.clientY) : { x, y };
-    for (const b of BTNS) if (o.x > b.x && o.x < b.x + b.w && o.y > b.y && o.y < b.y + b.h) { b.fn(); return; }
-    if (o.x > PX) return;
+    const port = portrait();
+    if (!port) {
+      for (const b of BTNS) if (o.x > b.x && o.x < b.x + b.w && o.y > b.y && o.y < b.y + b.h) { b.fn(); return; }
+      if (o.x > PX) return;
+    }
     if (!map || x < 0 || y < 0 || x > PX || y > MH * T) return;
     const tx = Math.floor(x / T), ty = Math.floor(y / T);
     if (tx === pl.x && ty === pl.y) { if (pl.x === stairs.x && pl.y === stairs.y) descend(); else endTurn(); return; }
@@ -403,7 +445,7 @@ import NK3D from '../nk3d.js';
     tween(pl, dt);
     for (const m of mons || []) { tween(m, dt); if (m.flash > 0) m.flash -= dt; }
     for (let i = projectiles.length - 1; i >= 0; i--) { projectiles[i].t += dt * 4; if (projectiles[i].t >= 1) projectiles.splice(i, 1); }
-    A.hud(`<span class="nk-h"><span>Floor</span><b>${floor}</b></span><span class="nk-h"><span>HP</span><b>${Math.max(0, pl.hp)}/${pl.max}</b></span><span class="nk-h"><span>Lv</span><b>${pl.lvl}</b></span><span class="nk-h"><span>Gold</span><b>${pl.gold}</b></span>`);
+    if (portrait()) A.hud(""); else A.hud(`<span class="nk-h"><span>Floor</span><b>${floor}</b></span><span class="nk-h"><span>HP</span><b>${Math.max(0, pl.hp)}/${pl.max}</b></span><span class="nk-h"><span>Lv</span><b>${pl.lvl}</b></span><span class="nk-h"><span>Gold</span><b>${pl.gold}</b></span>`);
   }
 
   // ─── Pixel art (16×16, drawn at 2× = one 32px tile) ───
@@ -683,10 +725,11 @@ import NK3D from '../nk3d.js';
     S.torch.position.set(hp.x + 0.2, 1.6, hp.z + 0.2); S.torch.intensity = 12 * flick;
     S.flame.position.copy(S.torch.position).add(new TH.Vector3(0, -0.15, 0));
     // camera follows the hero, framing a window of the crypt (panel sits on the right)
-    const fx = hx + 2.5 * T, fy = hy;
+    const port = portrait();
+    const fx = port ? hx : hx + 2.5 * T, fy = port ? hy + 2.2 * T : hy;
     S.camX = S.camX == null ? fx : S.camX + (fx - S.camX) * Math.min(1, dt * 4);
     S.camY = S.camY == null ? fy : S.camY + (fy - S.camY) * Math.min(1, dt * 4);
-    Object.assign(V.frame, { x: S.camX, y: S.camY, w: 17 * T, h: 12 * T });
+    Object.assign(V.frame, port ? { x: S.camX, y: S.camY, w: 9 * T, h: 15 * T } : { x: S.camX, y: S.camY, w: 17 * T, h: 12 * T });
     // monsters
     const seenM = new Set();
     for (const m of mons) {
@@ -722,11 +765,13 @@ import NK3D from '../nk3d.js';
       if (!vis[m.y][m.x]) continue;
       const mx = (m.rx != null ? m.rx : m.x) * T + T / 2, my = (m.ry != null ? m.ry : m.y) * T + T / 2;
       const p = V.project(mx, my, m.boss ? 2.0 : 1.15);
-      if (p.x > PX) continue;
+      if (!port && p.x > PX) continue;
       if (m.hp < m.max) { c.fillStyle = '#000b'; c.fillRect(p.x - 14, p.y, 28, 4); c.fillStyle = '#f43f5e'; c.fillRect(p.x - 14, p.y, 28 * m.hp / m.max, 4); }
       if (!m.awake) { c.fillStyle = 'rgba(203,213,225,.9)'; c.font = '800 12px system-ui'; c.textAlign = 'center'; c.fillText('z', p.x + 10, p.y - 4 - (now * 6 % 6)); }
     }
     V.drawFloaters(c, 1.2);
+    mobilePanel();
+    if (port) return;
     const pg = c.createLinearGradient(PX, 0, W, 0); pg.addColorStop(0, 'rgba(18,15,22,.92)'); pg.addColorStop(1, 'rgba(11,9,14,.96)');
     c.fillStyle = pg; NKArcade.roundRect(c, PX, 0, W - PX, H, 10); c.fill();
     c.fillStyle = '#78350f'; c.fillRect(PX, 0, 2, H);

@@ -407,5 +407,10 @@ kbd {
 @media (max-width: 600px) {
   .hud {
     justify-content: center;
+    margin-left: 46px; /* clear the round back button */
+    padding: 8px 10px;
+    gap: 8px 12px;
   }
+  .hud-main { gap: 6px 14px; }
+  .hud-row .value { font-size: 1.05rem; }
 }

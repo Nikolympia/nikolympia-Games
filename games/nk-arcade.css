@@ -14,7 +14,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .nk-back:hover{color:#fff;border-color:var(--nk-accent)}
 .nk-top-title{font-weight:900;letter-spacing:.04em;font-size:1rem;white-space:nowrap;color:var(--nk-accent)}
 .nk-featured{font-size:.65rem;font-weight:800;background:linear-gradient(90deg,#fbbf24,#f97316);color:#1a1000;padding:.15rem .45rem;border-radius:99px;margin-left:.4rem;vertical-align:middle;letter-spacing:.02em}
-.nk-top-hud{flex:1;display:flex;gap:1rem;justify-content:center;font-weight:700;font-size:.9rem;font-variant-numeric:tabular-nums;overflow:hidden;white-space:nowrap}
+.nk-top-hud{flex:1;min-width:0;display:flex;gap:1rem;justify-content:safe center;font-weight:700;font-size:.9rem;font-variant-numeric:tabular-nums;overflow:hidden;white-space:nowrap}
 .nk-top-hud b{color:var(--nk-accent2)}
 .nk-top-hud .nk-h{display:inline-flex;gap:.35rem;align-items:baseline}
 .nk-top-hud .nk-h span{color:var(--dim);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em}
@@ -143,3 +143,5 @@ button{font:inherit;color:inherit;cursor:pointer}
 .nk-next-card:hover img{border-color:#5ef2d6}
 /* keep Play reachable when a menu (modes, garage, upgrades) is taller than the screen */
 #nk-play{position:sticky;bottom:.6rem;z-index:3}
+/* phones: stack each HUD label over its value so scores never slide under the back button */
+@media (max-width:480px){.nk-top{gap:.4rem;padding:.35rem .5rem}.nk-top-hud{justify-content:flex-start;gap:.55rem;font-size:.8rem}.nk-top-hud .nk-h{flex-direction:column;align-items:flex-start;gap:0;line-height:1.05}.nk-top-hud .nk-h span{font-size:.55rem}}
