@@ -163,7 +163,7 @@ function nkDailyFeatured() {
 function heroOrder() {
   const f = nkDailyFeatured();
   const fresh = ['neon-serpent', 'stack-storm', 'astro-rampage', 'last-bastion', 'shatter-break', 'pulse-runner', 'crypt-delver', 'fusion-2048'];
-  return ['drift-city', 'road-hopper', 'nikolympia-strike', f, ...fresh.filter((x) => x !== f)].slice(0, 6);
+  return ['drift-city', 'road-hopper', 'helix-drop', 'nikolympia-strike', f, ...fresh.filter((x) => x !== f)].slice(0, 6);
 }
 
 /** Latest #1 per game for hub cards + hero teaser (updated after each LB fetch). */
@@ -441,7 +441,7 @@ function bumpPlayStreak() {
 /** Small WebP thumbnail for cards and lists (the full 960px JPG stays for the big spotlight). */
 function nkThumb(img) { return /^covers\/[\w-]+\.jpg$/.test(img || '') ? img.replace(/^covers\/([\w-]+)\.jpg$/, 'covers/sm/$1.webp') : img; }
 
-const SPOT_ORDER = () => { const f = nkDailyFeatured(); return ['drift-city', 'road-hopper', 'nikolympia-strike', f, 'last-bastion', 'pulse-runner', 'astro-rampage', 'void-survivors', 'crypt-delver', 'fusion-2048'].filter((v, i, a) => a.indexOf(v) === i).slice(0, 6); };
+const SPOT_ORDER = () => { const f = nkDailyFeatured(); return ['drift-city', 'road-hopper', 'helix-drop', 'nikolympia-strike', f, 'sky-stacker', 'last-bastion', 'pulse-runner', 'astro-rampage', 'void-survivors', 'crypt-delver', 'fusion-2048'].filter((v, i, a) => a.indexOf(v) === i).slice(0, 6); };
 let spotIdx = 0, spotTimer = null;
 function renderSpotlight() {
   const stage = document.getElementById('spot-stage'), list = document.getElementById('spot-list');
