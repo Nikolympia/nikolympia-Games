@@ -460,6 +460,10 @@ import NK3D from '../nk3d.js';
       return;
     }
     if (V.cam.yaw !== 0) V.setYaw(0);
+    { // phones held upright: look straight down so the board is as big as the screen width allows
+      const sb = A.stage.getBoundingClientRect(), want = sb.height > sb.width * 1.05 ? 10 : 36;
+      if (V.cam.tilt !== want) { V.cam.tilt = want; V.fitCamera(); }
+    }
     // bricks
     const M = M4(), C = C3();
     const counts = { normal: 0, tough: 0, steel: 0, tnt: 0, gold: 0 };

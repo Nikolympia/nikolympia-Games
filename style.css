@@ -260,3 +260,11 @@ h2 {
   from { transform: translateX(-50%) scale(.5); opacity: 0; }
   to { transform: translateX(-50%) scale(1); opacity: 1; }
 }
+
+/* while a run is on, the canvas HUD owns the top-left corner: tuck the hub button under Pause */
+.game-fixed-ui:has(.pause-toggle:not(.hidden)) #back-to-hub {
+  left: auto;
+  right: max(12px, env(safe-area-inset-right, 0px));
+  top: calc(max(12px, env(safe-area-inset-top, 0px)) + 52px);
+  width: 36px; height: 36px; font-size: 1rem;
+}
