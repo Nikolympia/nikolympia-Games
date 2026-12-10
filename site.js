@@ -1085,10 +1085,11 @@ function renderGameCard(game, opts = {}) {
   const vibe = game.vibe || 'default';
   const delayAttr = opts.cardIndex != null ? ` style="animation-delay:${Math.min(opts.cardIndex, 12) * 0.04}s"` : '';
   const comp = renderGameCompetitionHtml(game.id);
-  const pill = game.id === nkDailyFeatured() ? '⭐ 2× XP today' : game.multi ? '👥 Online' : '3D';
+  const fresh = game.id === 'road-hopper' || game.id === 'drift-city';
+  const pill = game.id === nkDailyFeatured() ? '⭐ 2× XP today' : game.multi ? '👥 Online' : fresh ? '✨ New' : '3D';
   return `<article class="game-card game-card--${vibe} anim-card"${delayAttr}>
     <a href="${game.url}" class="game-card-media" onclick="trackPlay('${game.id}')" aria-label="Play ${game.name}">
-      <span class="game-card-live-pill${game.multi ? ' is-new' : ''}" aria-hidden="true">${pill}</span>
+      <span class="game-card-live-pill${game.multi || fresh ? ' is-new' : ''}" aria-hidden="true">${pill}</span>
       <img src="${nkThumb(game.img)}" alt="${game.name} — gameplay" class="game-card-img" loading="lazy" width="480" height="270">
       <span class="game-card-play" aria-hidden="true">&#9654;</span>
     </a>
