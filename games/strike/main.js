@@ -471,6 +471,8 @@ function startReload(e) {
 // ═══ Local player input ════════════════════════════════════════════════════
 const keys = {};
 let mouseDown = false, rightDown = false, locked = false, scoped = false;
+// phones and tablets: no pointer lock — "locked" means "playing with the touch controls"
+const TOUCH = matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches;
 document.addEventListener('keydown', (e) => {
   if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
   keys[e.code] = true;
@@ -484,6 +486,7 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('keyup', (e) => { keys[e.code] = false; if (e.code === 'Tab') showScoreboard(false); });
 document.addEventListener('mousedown', (e) => {
+  if (TOUCH) return;   // phones send fake mouse events after taps; touch controls handle input
   if (!inMatch) return;
   if (!locked) { if (e.target === canvas || e.target.closest('#hud')) requestLock(); return; }
   if (e.button === 0) { mouseDown = true; if (me && me.alive) { const W = WEAPONS[currentWeapon(me)]; if (!W.auto) triggerPull(); } }
@@ -498,12 +501,106 @@ document.addEventListener('mousemove', (e) => {
   me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch));
   vm.swayX += e.movementX * 0.00025; vm.swayY += e.movementY * 0.00025;
 });
-function requestLock() { try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => canvas.requestPointerLock()); } catch { canvas.requestPointerLock(); } }
-document.addEventListener('pointerlockchange', () => {
-  locked = document.pointerLockElement === canvas;
+function setLocked(v) {
+  locked = v;
   $('#pause').classList.toggle('hidden', locked || !inMatch || matchEnded());
-  if (!locked) { mouseDown = false; rightDown = false; for (const k in keys) keys[k] = false; }
-});
+  if (!locked) { mouseDown = false; rightDown = false; for (const k in keys) keys[k] = false; if (me) me.triggerHeld = false; }
+  if (TOUCH) touchUI.show(locked && inMatch);
+}
+function requestLock() {
+  if (TOUCH) { initAudioSafe(); setLocked(true); return; }
+  try { const p = canvas.requestPointerLock({ unadjustedMovement: true }); if (p && p.catch) p.catch(() => canvas.requestPointerLock()); } catch { canvas.requestPointerLock(); } }
+document.addEventListener('pointerlockchange', () => { if (!TOUCH) setLocked(document.pointerLockElement === canvas); });
+if (TOUCH) { const ex = document.exitPointerLock ? document.exitPointerLock.bind(document) : null; document.exitPointerLock = () => { if (locked) setLocked(false); if (ex) try { ex(); } catch {} }; }
+function initAudioSafe() { try { if (typeof AC !== 'undefined' && AC && AC.state === 'suspended') AC.resume(); } catch {} }
+
+// ═══ Touch controls (phones / tablets) ════════════════════════════════════
+const touchUI = (() => {
+  if (!TOUCH) return { show() {} };
+  const st = document.createElement('style');
+  st.textContent = `#tc{position:fixed;inset:0;z-index:40;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none}#tc.hidden{display:none}
+#tc .zone{position:absolute;pointer-events:auto;touch-action:none}#tc .look{inset:0}#tc .move{left:0;bottom:0;width:42%;height:58%}
+#tc .stick{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.28);background:rgba(0,0,0,.18);display:none}
+#tc .stick i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.35)}
+#tc .stick-hint{position:absolute;left:calc(env(safe-area-inset-left) + 34px);bottom:calc(env(safe-area-inset-bottom) + 34px);width:96px;height:96px;border-radius:50%;border:2px dashed rgba(255,255,255,.22);color:rgba(255,255,255,.45);font:700 11px system-ui;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#tc button{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(10,14,20,.45);color:#fff;font:800 11px system-ui;letter-spacing:.04em;width:58px;height:58px;padding:0;-webkit-tap-highlight-color:transparent}
+#tc button.on{background:rgba(250,204,21,.45);border-color:#facc15}#tc button:active{background:rgba(255,255,255,.3)}
+#tc .fire{width:84px;height:84px;right:calc(env(safe-area-inset-right) + 22px);bottom:calc(env(safe-area-inset-bottom) + 96px);background:rgba(239,68,68,.42);border-color:rgba(254,202,202,.7);font-size:13px}
+#tc .aim{right:calc(env(safe-area-inset-right) + 120px);bottom:calc(env(safe-area-inset-bottom) + 150px)}
+#tc .jump{right:calc(env(safe-area-inset-right) + 32px);bottom:calc(env(safe-area-inset-bottom) + 22px)}
+#tc .crouch{right:calc(env(safe-area-inset-right) + 102px);bottom:calc(env(safe-area-inset-bottom) + 22px)}
+#tc .reload{right:calc(env(safe-area-inset-right) + 124px);bottom:calc(env(safe-area-inset-bottom) + 84px)}
+#tc .knife{right:calc(env(safe-area-inset-right) + 190px);bottom:calc(env(safe-area-inset-bottom) + 30px);width:50px;height:50px}
+#tc .nade{right:calc(env(safe-area-inset-right) + 190px);bottom:calc(env(safe-area-inset-bottom) + 92px);width:50px;height:50px}
+#tc .swap{right:calc(env(safe-area-inset-right) + 22px);bottom:calc(env(safe-area-inset-bottom) + 196px);width:50px;height:50px}
+#tc .menu{right:calc(env(safe-area-inset-right) + 12px);top:calc(env(safe-area-inset-top) + 12px);width:44px;height:44px;border-radius:12px;font-size:15px}
+#tc .board{right:calc(env(safe-area-inset-right) + 64px);top:calc(env(safe-area-inset-top) + 12px);width:44px;height:44px;border-radius:12px;font-size:15px}
+body.touch-play #minimap{left:.6rem;top:.6rem;width:110px;height:110px}body.touch-play #hud-hp{left:130px;top:.6rem;bottom:auto;width:130px;padding:.35rem .6rem}body.touch-play #hud-hp .num{font-size:1.3rem}body.touch-play #hud-hp .label{display:none}
+body.touch-play #hud-ammo{right:120px;top:.6rem;bottom:auto;min-width:0;padding:.35rem .6rem}body.touch-play #ammo{font-size:1.5rem}body.touch-play #ladder,body.touch-play #wlevel{display:none}
+body.touch-play #killfeed{top:64px}body.touch-play #mobile-note{display:none}
+#tc .rot{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;background:rgba(3,6,9,.82);color:#fff;font:700 16px system-ui;pointer-events:auto;padding:2rem}
+@media (orientation:portrait){#tc .rot{display:flex}}`;
+  document.head.appendChild(st);
+  const el = document.createElement('div'); el.id = 'tc'; el.className = 'hidden';
+  el.innerHTML = `<div class="zone look"></div><div class="zone move"></div><div class="stick"><i></i></div><div class="stick-hint">MOVE</div>
+    <button class="fire">FIRE</button><button class="aim">AIM</button><button class="jump">JUMP</button><button class="crouch">DUCK</button><button class="reload">R</button>
+    <button class="knife">🔪</button><button class="nade">💣</button><button class="swap">⇄</button><button class="menu">❚❚</button><button class="board">☰</button>
+    <div class="rot">↻ Turn your phone sideways to play</div>`;
+  document.body.appendChild(el);
+  const q = (c) => el.querySelector(c), stick = q('.stick'), knob = q('.stick i');
+  let moveId = null, mx0 = 0, my0 = 0;
+  const looks = new Map();   // pointerId → last x,y (look zone and the fire button both steer the camera)
+  const look = (id, x, y) => {
+    const p = looks.get(id); if (!p || !me) return;
+    const dx = x - p.x, dy = y - p.y; p.x = x; p.y = y;
+    const k = 0.0052 * S.sens * (scoped ? 0.35 : rightDown ? 0.7 : 1);
+    me.yaw -= dx * k; me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - dy * k));
+    vm.swayX += dx * 0.0004; vm.swayY += dy * 0.0004;
+  };
+  const setMove = (dx, dy) => {
+    const r = 50, l = Math.hypot(dx, dy), cl = Math.min(l, r), nx = l ? dx / l * cl : 0, ny = l ? dy / l * cl : 0;
+    knob.style.transform = `translate(${nx}px,${ny}px)`;
+    const fx = nx / r, fy = ny / r;
+    keys.KeyW = fy < -0.32; keys.KeyS = fy > 0.32; keys.KeyA = fx < -0.32; keys.KeyD = fx > 0.32;
+    keys.ShiftLeft = fy < -0.9 && Math.abs(fx) < 0.45;   // push all the way forward to sprint
+  };
+  const mz = q('.move');
+  mz.addEventListener('pointerdown', (e) => { if (moveId != null) return; moveId = e.pointerId; mz.setPointerCapture(e.pointerId); mx0 = e.clientX; my0 = e.clientY; stick.style.display = 'block'; stick.style.left = mx0 + 'px'; stick.style.top = my0 + 'px'; setMove(0, 0); e.preventDefault(); });
+  mz.addEventListener('pointermove', (e) => { if (e.pointerId === moveId) setMove(e.clientX - mx0, e.clientY - my0); });
+  const endMove = (e) => { if (e.pointerId !== moveId) return; moveId = null; stick.style.display = 'none'; setMove(0, 0); };
+  mz.addEventListener('pointerup', endMove); mz.addEventListener('pointercancel', endMove);
+  const lz = q('.look');
+  lz.addEventListener('pointerdown', (e) => { lz.setPointerCapture(e.pointerId); looks.set(e.pointerId, { x: e.clientX, y: e.clientY }); e.preventDefault(); });
+  lz.addEventListener('pointermove', (e) => look(e.pointerId, e.clientX, e.clientY));
+  const endLook = (e) => looks.delete(e.pointerId);
+  lz.addEventListener('pointerup', endLook); lz.addEventListener('pointercancel', endLook);
+  // fire: hold to shoot, slide to aim at the same time
+  const fb = q('.fire');
+  fb.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); fb.setPointerCapture(e.pointerId); looks.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!locked || !me || !me.alive) return;
+    mouseDown = true; const W = WEAPONS[currentWeapon(me)]; if (!W.auto) triggerPull();
+  });
+  fb.addEventListener('pointermove', (e) => look(e.pointerId, e.clientX, e.clientY));
+  const endFire = (e) => { looks.delete(e.pointerId); mouseDown = false; if (me) me.triggerHeld = false; };
+  fb.addEventListener('pointerup', endFire); fb.addEventListener('pointercancel', endFire);
+  const tap = (c, fn) => q(c).addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (locked && me) fn(q(c)); });
+  tap('.aim', (b) => { rightDown = !rightDown; b.classList.toggle('on', rightDown); });
+  tap('.jump', () => { keys.Space = true; setTimeout(() => { keys.Space = false; }, 140); });
+  tap('.crouch', (b) => { keys.KeyC = !keys.KeyC; b.classList.toggle('on', !!keys.KeyC); });
+  tap('.reload', () => startReload(me));
+  tap('.knife', () => quickMelee());
+  tap('.nade', () => { if (hooks.grenade) hooks.grenade(); });
+  tap('.swap', () => { if (matchMode() !== 'dm') { toast('Arsenal gives you each weapon in turn.'); return; } const i = DM_LOADOUT.indexOf(currentWeapon(me)); switchWeapon(DM_LOADOUT[(i + 1) % DM_LOADOUT.length]); });
+  q('.menu').addEventListener('pointerdown', (e) => { e.preventDefault(); setLocked(false); });
+  q('.board').addEventListener('pointerdown', (e) => { e.preventDefault(); const on = !q('.board').classList.contains('on'); q('.board').classList.toggle('on', on); showScoreboard(on); });
+  return {
+    show(on) {
+      el.classList.toggle('hidden', !on); document.body.classList.toggle('touch-play', on);
+      if (!on) { moveId = null; looks.clear(); stick.style.display = 'none'; q('.aim').classList.remove('on'); q('.crouch').classList.remove('on'); q('.board').classList.remove('on'); showScoreboard(false); }
+    },
+  };
+})();
 function triggerPull() {
   const W = WEAPONS[currentWeapon(me)];
   if (W.burst) { if (me.burstLeft <= 0 && me.fireCD <= 0 && me.burstT <= 0) { me.burstLeft = W.burst; } return; }

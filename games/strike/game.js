@@ -653,7 +653,7 @@ function beginRound() {
   }
   buildViewmodel();
   if (G.isHost) syncBots();
-  if (!G.locked) setTimeout(() => { if (!G.locked) $('#pause').classList.remove('hidden'); }, 50);
+  if (!G.locked) setTimeout(() => { if (G.locked) return; if (matchMedia('(pointer:coarse)').matches && !matchMedia('(pointer:fine)').matches) requestLock(); else $('#pause').classList.remove('hidden'); }, 50);
   const m = G.net.meta;
   $('#round-banner').innerHTML = `<small>${(MAP_LIST.find((x) => x.id === m.map) || {}).name || ''}</small>${MODE_NAMES[matchMode()]}`;
   $('#round-banner').classList.remove('show'); void $('#round-banner').offsetWidth; $('#round-banner').classList.add('show');
