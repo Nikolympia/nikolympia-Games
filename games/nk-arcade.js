@@ -945,7 +945,7 @@
     A.touchButtons = function (groups) {
       const layer = A.touchLayer;
       layer.innerHTML = groups.map((g) => `<div class="nk-tpad ${g.side || 'left'}">${g.buttons.map((b) =>
-        `<button class="nk-tbtn ${b.cls || ''}" data-key="${b.key}">${b.label}</button>`).join('')}</div>`).join('');
+        `<button class="nk-tbtn ${b.cls || ''}${String(b.label).length > 3 ? ' txt' : ''}" data-key="${b.key}">${b.label}</button>`).join('')}</div>`).join('');
       layer.querySelectorAll('.nk-tbtn').forEach((b) => {
         const k = b.dataset.key;
         const on = (e) => { e.preventDefault(); if (!A.keys[k]) A.pressed[k] = true; A.keys[k] = true; b.classList.add('on'); if (A.onKey && A.state === 'playing') A.onKey(k, e); };

@@ -114,6 +114,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .nk-tbtn{width:62px;height:62px;border-radius:50%;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);font-size:1.3rem;font-weight:900;touch-action:none;user-select:none;-webkit-user-select:none}
 .nk-tbtn.on{background:color-mix(in srgb,var(--nk-accent) 40%,transparent)}
 .nk-tbtn.wide{width:84px;border-radius:18px}
+.nk-tbtn.txt{font-size:.78rem;letter-spacing:.02em}
 
 /* In-game side panel (used by some games) */
 .nk-side{position:absolute;right:.6rem;top:.6rem;z-index:3}
