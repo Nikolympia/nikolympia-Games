@@ -142,7 +142,8 @@ function nkDailyFeatured() {
   const d = new Date().toISOString().slice(0, 10);
   let h = 0;
   for (let i = 0; i < d.length; i++) h = (h * 31 + d.charCodeAt(i)) >>> 0;
-  return NK_CATALOG[h % NK_CATALOG.length];
+  const cat = d >= '2026-12-11' ? NK_CATALOG.concat(['drift-city', 'road-hopper']) : NK_CATALOG;   // newer games join the daily rotation from Dec 11
+  return cat[h % cat.length];
 }
 /** Hero: today's featured game first, then the newest drops. */
 function heroOrder() {

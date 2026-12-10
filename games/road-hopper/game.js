@@ -132,6 +132,7 @@ import * as THREE from 'three';
       for (let i = 0; i < n; i++) {
         const c = ((Math.random() * 9) | 0) - HALF;
         if (prev && prev.type === 'grass' && prev.blocked.size >= 3 && prev.blocked.has(c)) continue;
+        if (prev && prev.pads.size && prev.pads.has(c) && [...prev.pads].filter((x) => !row.blocked.has(x)).length <= 1) continue;   // a lily-pad row always leads somewhere
         row.blocked.add(c);
       }
       for (let c = -10; c <= 10; c++) if (Math.abs(c) > HALF && Math.random() < 0.42) addTree(g, c, true);
