@@ -123,6 +123,7 @@ import { Police } from './chase.js';
     sky.material.fragmentShader = sky.material.fragmentShader.replace('uniform float mieDirectionalG;', 'uniform float mieDirectionalG;\n\t\tuniform float skyGain;').replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( retColor * skyGain, 1.0 );');
     sky.scale.setScalar(2400); sky.renderOrder = -1; sky.material.depthTest = false; sky.frustumCulled = false; V.scene.add(sky);
     minimap = world.drawMinimap(360);
+    clouds = makeClouds(V.scene);
     fx = makeFx(V.scene);
     const gGeo = new THREE.TorusGeometry(9, 0.45, 12, 48);
     gates = ROUTE.map(([x, z], i) => {
@@ -159,6 +160,7 @@ import { Police } from './chase.js';
       V.scene.background = nightMode ? new THREE.Color(0x05070d) : null;
       sky.visible = !nightMode;
     }
+    if (clouds) { clouds.visible = !nightMode; const tint = mode === 'rush' ? 0xffc6a0 : mode === 'race' ? 0xfff1e0 : 0xffffff; for (const m of clouds.mats) { m.color.set(tint); m.opacity = mode === 'rush' ? 0.75 : 0.9; } }
     V.scene.fog = new THREE.Fog(t.fog, t.fogNear || (nightMode ? 220 : 380), t.fogFar || (nightMode ? 1400 : 2200));
     V.sun.intensity = t.sunI; V.sun.color.set(t.sun);
     V.hemi.intensity = nightMode ? 0.16 : 0.35;
@@ -171,7 +173,26 @@ import { Police } from './chase.js';
     if (headlight) headlight.intensity = nightMode ? 60 : 0;
   }
 
-  let headlight = null, sky = null, fx = null;
+  let headlight = null, sky = null, fx = null, clouds = null;
+  // soft cumulus clouds: canvas-painted sprites far above the city, tinted with the time of day
+  function makeClouds(scene) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const g = c.getContext('2d');
+    for (let i = 0; i < 26; i++) {
+      const x = 40 + Math.random() * 176, y = 50 + Math.random() * 40 - Math.abs(x - 128) * 0.12, r = 18 + Math.random() * 26;
+      const gr = g.createRadialGradient(x, y, 1, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    }
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const grp = new THREE.Group(); grp.mats = [];
+    for (let i = 0; i < 26; i++) {
+      const m = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, opacity: 0.85 });
+      const sp = new THREE.Sprite(m); const a = Math.random() * Math.PI * 2, d = 700 + Math.random() * 1300, w = 260 + Math.random() * 380;
+      sp.position.set(Math.cos(a) * d, 230 + Math.random() * 260, Math.sin(a) * d); sp.scale.set(w, w * 0.45, 1); sp.renderOrder = -0.5;
+      grp.add(sp); grp.mats.push(m);
+    }
+    scene.add(grp); return grp;
+  }
 
   // ── effects: tyre smoke (sprites), skid marks (instanced quads), nitro flame ──
   function makeFx(scene) {
@@ -228,7 +249,7 @@ import { Police } from './chase.js';
   }
   // time of day: sun elevation / azimuth (degrees), sky haze and the fog colour that matches its horizon
   const TOD = {
-    rush:  { elev: 6, azim: -125, turb: 9, ray: 2.6, mie: 0.006, fog: 0xe3a37c, sun: 0xffb98a, sunI: 2.3 },
+    rush:  { elev: 5, azim: -125, turb: 10, ray: 3, mie: 0.007, fog: 0xd99a78, sun: 0xffb98a, sunI: 2.3, gain: 0.6 },
     night: { elev: -14, azim: 60, turb: 2, ray: 0.4, mie: 0.002, fog: 0x0a0f1c, sun: 0x8aa6ff, sunI: 0.22 },
     free:  { elev: 38, azim: -140, turb: 2.2, ray: 2.2, mie: 0.0025, fog: 0x9db6d3, sun: 0xfff3e2, sunI: 3.1, fogNear: 520, fogFar: 2600, exp: 0.7, gain: 0.38 },
     race:  { elev: 24, azim: 150, turb: 3.5, ray: 2.2, mie: 0.0035, fog: 0xb4bfcc, sun: 0xffe2bf, sunI: 2.9, fogNear: 480, fogFar: 2500, exp: 0.7, gain: 0.45 },
@@ -555,6 +576,7 @@ import { Police } from './chase.js';
     // sun + shadows follow the car
     if (window.__dcCam) { V.camera.position.copy(window.__dcCam.pos); V.camera.lookAt(window.__dcCam.look); }   // fixed shots (cover art)
     if (sky) sky.position.copy(V.camera.position);
+    if (clouds) { clouds.position.x = V.camera.position.x * 0.85; clouds.position.z = V.camera.position.z * 0.85; }
     V.sun.target.position.copy(car.pos); V.sun.position.copy(car.pos).addScaledVector(sunDir, 200);
     V.sun.target.updateMatrixWorld();
     V.render(dt);
