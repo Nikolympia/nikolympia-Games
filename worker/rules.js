@@ -20,6 +20,7 @@ export const GAMES = {
   last_bastion:     { legacy: 'last_bastion_leaderboard',     base: 3000, a: 300, b: 0.5,  maxAge: 6 * 3600 },
   crypt_delver:     { legacy: 'crypt_delver_leaderboard',     base: 3000, a: 300, b: 0.2,  maxAge: 6 * 3600 },
   drift_city:       { legacy: 'drift_city_leaderboard',       base: 20000, a: 12000, b: 0, maxAge: 2 * 3600 }, // drift ≤ ~7,300/s (390 km/h × 2.5 × ×6 × 1.25) + Time Attack points (1,500 × (240 − t)) + traps, jumps
+  road_hopper:      { legacy: 'road_hopper_leaderboard',      base: 30,   a: 14,  b: 0,    maxAge: 2 * 3600 }, // rows (≤ ~8 hops/s) + 5 per coin
   strike:           { legacy: 'strike_leaderboard',           base: 1500, a: 100, b: 0,    maxAge: 1 * 3600 }, // kills*100 + hs*30 + 1000 win
 };
 
