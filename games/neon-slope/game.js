@@ -45,6 +45,7 @@ import * as THREE from 'three';
   });
 
   const THEMES = [0x39ff88, 0x22d3ee, 0xff4fd8, 0xffb020, 0x8b7bff];
+  let sunSprite = null;
   let V = null, world = null, tilesIM = null, obsIM = null, ball = null, tileMat = null, glowMat = null, trail = [];
   const rows = new Map();
   let genRow = 0, safe = 2, sinceTurn = 0, bridge = 0, prevSafe = 2, trans = 0;
@@ -101,7 +102,7 @@ import * as THREE from 'three';
     ensureRows(); rebuildInstances();
     ball.visible = true;
   }
-  function setTheme(i) { theme = i; const c = THEMES[i % THEMES.length]; tileMat.emissive.setHex(c); glowMat.color.setHex(c); for (const t of trail) t.material.color.setHex(c); if (V.scene.fog) V.scene.fog.color.setHex(0x02040a); }
+  function setTheme(i) { theme = i; const c = THEMES[i % THEMES.length]; tileMat.emissive.setHex(c); glowMat.color.setHex(c); for (const t of trail) t.material.color.setHex(c); if (V.scene.fog) V.scene.fog.color.setHex(0x12052a); }
   A.onStart = () => { reset(); started = true; music.start(); hint.style.display = ''; hint.style.opacity = 1; setTimeout(() => { hint.style.opacity = 0; }, 2600); setTimeout(() => { hint.style.display = 'none'; }, 3100); };
   A.liveScore = () => ({ score: Math.floor(dist), text: `${Math.floor(dist)} m · quit` });
 
@@ -225,6 +226,7 @@ import * as THREE from 'three';
     world.localToWorld(V.camera.position.copy(camLocal));
     world.localToWorld(lookLocal);
     V.camera.lookAt(lookLocal);
+    if (sunSprite) { tmpV.set(x * 0.3, -18, z - 170); world.localToWorld(tmpV); sunSprite.position.copy(tmpV); }
     V.camera.fov = 62 + Math.min(16, v * 0.25); V.camera.updateProjectionMatrix();
     tmpV.set(x, 0, z); world.localToWorld(tmpV);
     V.sun.position.copy(tmpV).add(new THREE.Vector3(4, 14, 6)); V.sun.target.position.copy(tmpV); V.sun.target.updateMatrixWorld();
@@ -235,11 +237,20 @@ import * as THREE from 'three';
   NK3D.setup(A, {
     hdr: 'moonless_golf', bg: false, bgColor: 0x02040a, exposure: 1.0,
     sun: 0.6, sunDir: [0.3, 1, 0.4], hemi: 0.15,
-    camera: { fov: 62, fit: () => {} }, fog: [0x02040a, 40, 140],
+    camera: { fov: 62, fit: () => {} }, fog: [0x12052a, 40, 150],
     bloom: { strength: 0.55, radius: 0.35, threshold: 0.55 },
   }).then((vv) => {
     V = vv;
     world = new THREE.Group(); world.rotation.x = SLOPE; V.scene.add(world);
+    // synthwave sky: dark gradient and a striped sunset sun far down the slope
+    { const bc = document.createElement('canvas'); bc.width = 2; bc.height = 256; const bg = bc.getContext('2d'), gr = bg.createLinearGradient(0, 0, 0, 256);
+      gr.addColorStop(0, '#020208'); gr.addColorStop(0.55, '#12052a'); gr.addColorStop(1, '#3a0d4a'); bg.fillStyle = gr; bg.fillRect(0, 0, 2, 256);
+      const bt = new THREE.CanvasTexture(bc); bt.colorSpace = THREE.SRGBColorSpace; V.scene.background = bt; }
+    { const sc = document.createElement('canvas'); sc.width = sc.height = 256; const g2 = sc.getContext('2d'), sg = g2.createLinearGradient(0, 20, 0, 236);
+      sg.addColorStop(0, '#ffe066'); sg.addColorStop(0.5, '#ff6aa2'); sg.addColorStop(1, '#a03cff'); g2.fillStyle = sg; g2.beginPath(); g2.arc(128, 128, 108, 0, Math.PI * 2); g2.fill();
+      g2.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 7; i++) { const yy = 140 + i * 14; g2.fillRect(0, yy, 256, 3 + i * 1.2); }
+      const stex = new THREE.CanvasTexture(sc); stex.colorSpace = THREE.SRGBColorSpace;
+      sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: stex, fog: false, depthWrite: false, transparent: true })); sunSprite.scale.set(70, 70, 1); sunSprite.renderOrder = -1; V.scene.add(sunSprite); }
     // tile texture: dark glass with a glowing border
     const c = document.createElement('canvas'); c.width = c.height = 128;
     const g = c.getContext('2d');
