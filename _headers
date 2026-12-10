@@ -13,3 +13,18 @@
 
 /sw.js
   Cache-Control: no-cache
+
+/games/lib3d/*
+  Cache-Control: public, max-age=2592000
+
+/games/assets3d/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/games/drift-city/tex/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/games/drift-city/cars/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/covers/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

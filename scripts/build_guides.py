@@ -125,7 +125,7 @@ def build(gid, g):
   <h2>FAQ</h2>
   {''.join(f'<h3>{html.escape(q)}</h3><p>{html.escape(a)}</p>' for q, a in faq)}
   <h2>More games like {html.escape(g['name'])}</h2>
-  <ul class="nk-guide-more">{''.join(f'<li><a href="{s["url"]}"><img src="/covers/{k}.jpg" alt="" loading="lazy" width="96" height="54"><span>{html.escape(s["name"])}</span></a></li>' for k, s in ((k, G[k]) for k in g['similar']))}</ul>
+  <ul class="nk-guide-more">{''.join(f'<li><a href="{s["url"]}"><img src="/covers/sm/{k}.webp" alt="" loading="lazy" width="96" height="54"><span>{html.escape(s["name"])}</span></a></li>' for k, s in ((k, G[k]) for k in g['similar']))}</ul>
   <p class="nk-guide-foot"><a href="/">← All free games on Nikolympia</a> · <a href="/leaderboards.html">Leaderboards</a></p>
 </article>
 <!-- nk-guide:end -->"""

@@ -404,6 +404,9 @@ function bumpPlayStreak() {
   }
 }
 
+/** Small WebP thumbnail for cards and lists (the full 960px JPG stays for the big spotlight). */
+function nkThumb(img) { return /^covers\/[\w-]+\.jpg$/.test(img || '') ? img.replace(/^covers\/([\w-]+)\.jpg$/, 'covers/sm/$1.webp') : img; }
+
 const SPOT_ORDER = () => { const f = nkDailyFeatured(); return ['drift-city', 'nikolympia-strike', f, 'last-bastion', 'pulse-runner', 'astro-rampage', 'void-survivors', 'crypt-delver', 'fusion-2048'].filter((v, i, a) => a.indexOf(v) === i).slice(0, 6); };
 let spotIdx = 0, spotTimer = null;
 function renderSpotlight() {
@@ -434,7 +437,7 @@ function renderSpotlight() {
     list.querySelectorAll('.spot-item').forEach((el) => el.classList.toggle('on', el.dataset.id === g.id));
   };
   const restart = () => { clearInterval(spotTimer); spotTimer = setInterval(() => { if (!document.hidden) show(spotIdx + 1); }, 6500); };
-  list.innerHTML = ids.map((id) => { const g = GAMES_DB[id]; return `<a class="spot-item" data-id="${id}" href="${g.url}" onclick="trackPlay('${id}')"><img src="${g.img}" alt="" loading="lazy"><span><b>${g.name}</b><small>${g.pitch || ''}</small></span></a>`; }).join('');
+  list.innerHTML = ids.map((id) => { const g = GAMES_DB[id]; return `<a class="spot-item" data-id="${id}" href="${g.url}" onclick="trackPlay('${id}')"><img src="${nkThumb(g.img)}" alt="" loading="lazy"><span><b>${g.name}</b><small>${g.pitch || ''}</small></span></a>`; }).join('');
   list.querySelectorAll('.spot-item').forEach((el, k) => el.addEventListener('mouseenter', () => { show(k); restart(); }));
   show(spotIdx); restart();
 }
@@ -455,7 +458,7 @@ function renderHeroGames() {
     return `<article class="hero-mini-card hero-mini-card--${g.vibe} anim-card" style="animation-delay:${delay}s">
       <a href="${g.url}" class="hero-mini-media" onclick="trackPlay('${g.id}')">
         <span class="hero-mini-live" aria-hidden="true">${id === featured ? '2× XP TODAY' : g.isNew ? 'NEW' : 'LIVE'}</span>
-        <img src="${g.img}" alt="" width="400" height="225" loading="eager">
+        <img src="${nkThumb(g.img)}" alt="" width="400" height="225" loading="eager">
       </a>
       <div class="hero-mini-body">
         <h3 class="hero-mini-title">${g.name}</h3>
@@ -502,7 +505,7 @@ function renderWeeklyChallenge() {
     const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const rows = (d.rows || []).slice(0, 5).map((r, i) => `<li><span class="wk-rank">${i + 1}</span><span class="wk-name">${esc(r.name)}</span><b>${nkWeeklyUnit(d.game, r.score)}</b></li>`).join('');
     const last = d.lastWeek ? `<p class="wk-last">Last week’s champion: <strong>${esc(d.lastWeek.name)}</strong> (${esc((GAMES_DB[nkHubId(d.lastWeek.game)] || {}).name || d.lastWeek.game)})</p>` : '';
-    el.innerHTML = `<a class="wk-cover" href="${g.url}" onclick="trackPlay('${g.id}')"><img src="${g.img}" alt="${esc(g.name)}" loading="lazy" width="480" height="270"></a>
+    el.innerHTML = `<a class="wk-cover" href="${g.url}" onclick="trackPlay('${g.id}')"><img src="${nkThumb(g.img)}" alt="${esc(g.name)}" loading="lazy" width="480" height="270"></a>
       <div class="wk-body"><p class="wk-kicker">🏆 Weekly challenge</p><h3>${esc(g.name)}</h3>
       <p class="wk-time">Ends in <strong id="wk-left">…</strong> · the board resets every Monday</p>
       ${rows ? `<ol class="wk-board">${rows}</ol>` : '<p class="wk-dim">No scores yet this week — the first run takes #1.</p>'}
@@ -1059,7 +1062,7 @@ function renderGameCard(game, opts = {}) {
 
   if (opts.compact) {
     return `<a href="${game.url}" class="game-row-card" onclick="trackPlay('${game.id}')">
-      <img src="${game.img}" alt="${game.name}" loading="lazy">
+      <img src="${nkThumb(game.img)}" alt="${game.name}" loading="lazy">
       <div class="row-info">
         <h4>${game.name}</h4>
         <span>${opts.sub || ''}</span>
@@ -1074,7 +1077,7 @@ function renderGameCard(game, opts = {}) {
   return `<article class="game-card game-card--${vibe} anim-card"${delayAttr}>
     <a href="${game.url}" class="game-card-media" onclick="trackPlay('${game.id}')" aria-label="Play ${game.name}">
       <span class="game-card-live-pill${game.multi ? ' is-new' : ''}" aria-hidden="true">${pill}</span>
-      <img src="${game.img}" alt="${game.name} — gameplay" class="game-card-img" loading="lazy" width="480" height="270">
+      <img src="${nkThumb(game.img)}" alt="${game.name} — gameplay" class="game-card-img" loading="lazy" width="480" height="270">
       <span class="game-card-play" aria-hidden="true">&#9654;</span>
     </a>
     <div class="game-card-body">
