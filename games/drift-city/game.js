@@ -1,5 +1,5 @@
 /* Drift City — open-world drifting in a real-textured 3D city. Nikolympia Games.
- * Modes: Drift Rush (3 min, sunset), Midnight Rush (3 min, night, ×1.25), Free Roam (no timer, daytime).
+ * Modes: Drift Rush (3 min, sunset), Midnight Rush (3 min, night, ×1.25), Hot Pursuit (police chase), Time Attack, Free Roam.
  * Score: drift chains (speed × angle × multiplier), jumps, speed traps, near misses, tokens.
  * Coins (server-verified) buy cars in the garage. */
 import NK3D from '../nk3d.js';
@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { buildWorld, groundHeight, zoneName, CITY } from './world.js';
 import { Sky } from '../lib3d/jsm/objects/Sky.js';
 import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
+import { Police } from './chase.js';
 
 (function () {
   'use strict';
@@ -26,6 +27,7 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     modes: [
       { id: 'rush', name: 'Drift Rush', desc: '3 minutes at sunset. Chain drifts for the board.' },
       { id: 'night', name: 'Midnight Rush', desc: '3 minutes at night. Neon city, ×1.25 score.' },
+      { id: 'chase', name: 'Hot Pursuit', desc: 'The cops are coming. Drift, jump, survive — get boxed in and you\'re busted.' },
       { id: 'race', name: 'Time Attack', desc: 'Checkpoint race across the city vs your ghost.' },
       { id: 'free', name: 'Free Roam', desc: 'No timer. Explore, find all 32 tokens, earn coins.' },
     ],
@@ -35,6 +37,7 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
       'A chain is <b>banked</b> after a second of straight driving — crash into a wall and you lose it.',
       'Drifting fills your <b>nitro</b>: hold <b>Shift</b> for a burst of speed.',
       'Fly off <b>ramps</b> for stunt points, blast through <b>speed traps</b>, skim past traffic for <b>near misses</b> and grab the glowing <b>tokens</b>.',
+      '<b>Hot Pursuit</b>: police chase you and more join every 25 seconds. Keep moving — if you are slow with a cop beside you, the <b>BUSTED</b> meter fills.',
       'Coins you earn are kept on our server: spend them in the <b>garage</b> on faster cars.',
     ],
     achievements: [
@@ -49,10 +52,13 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
       { id: 's100k', name: '100K Run', desc: 'Score 100,000 in a Rush.' },
       { id: 's500k', name: 'City King', desc: 'Score 500,000 in a Rush.' },
       { id: 'garage', name: 'New Wheels', desc: 'Buy a car in the garage.' },
+      { id: 'chase60', name: 'Getaway Driver', desc: 'Survive 60 seconds in Hot Pursuit.' },
+      { id: 'heat5', name: 'Most Wanted', desc: 'Reach heat level 5 in Hot Pursuit.' },
     ],
   });
 
   // ── state ──
+  let police = null;
   let V = null, world = null, car = null, carMesh = null, traffic = null, carModels = {}, minimap = null;
   let score, chain, chainMult, chainT, straightT, timeLeft, nearMisses, tokensRun, bestChain, maxAir, topTrap, drifting, nightMode, camMode = 0;
   let lastNear = new WeakMap(), coinsBanked = 0, coinTimer = 0;
@@ -67,6 +73,7 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
   hud.className = 'dc-hud';
   hud.innerHTML = `
     <div class="dc-top"><div class="dc-score"><small>SCORE</small><b id="dc-score">0</b></div><div class="dc-time" id="dc-time"></div><div class="dc-zone" id="dc-zone"></div></div>
+    <div class="dc-chase" id="dc-chase"><span id="dc-heat"></span><div class="dc-bust"><i id="dc-bust"></i><small>BUSTED</small></div></div>
     <div class="dc-race" id="dc-race"><b id="dc-cp"></b><span id="dc-split"></span><i class="dc-arrow" id="dc-arrow">➤</i></div>
     <div class="dc-chain" id="dc-chain"><b id="dc-chain-pts"></b><span id="dc-chain-mult"></span></div>
     <div class="dc-pops" id="dc-pops"></div>
@@ -74,7 +81,7 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     <div class="dc-dash"><div class="dc-speed"><b id="dc-kmh">0</b><small>km/h</small></div><div class="dc-gear" id="dc-gear">1</div><div class="dc-n2o"><i id="dc-n2o"></i><small>NITRO</small></div></div>`;
   A.stage.appendChild(hud);
   const $ = (id) => document.getElementById(id);
-  const el = { race: $('dc-race'), cp: $('dc-cp'), split: $('dc-split'), arrow: $('dc-arrow'), score: $('dc-score'), time: $('dc-time'), zone: $('dc-zone'), chain: $('dc-chain'), chainPts: $('dc-chain-pts'), chainMult: $('dc-chain-mult'), pops: $('dc-pops'), map: $('dc-map'), kmh: $('dc-kmh'), gear: $('dc-gear'), n2o: $('dc-n2o') };
+  const el = { chase: $('dc-chase'), heat: $('dc-heat'), bust: $('dc-bust'), race: $('dc-race'), cp: $('dc-cp'), split: $('dc-split'), arrow: $('dc-arrow'), score: $('dc-score'), time: $('dc-time'), zone: $('dc-zone'), chain: $('dc-chain'), chainPts: $('dc-chain-pts'), chainMult: $('dc-chain-mult'), pops: $('dc-pops'), map: $('dc-map'), kmh: $('dc-kmh'), gear: $('dc-gear'), n2o: $('dc-n2o') };
   const mapCtx = el.map.getContext('2d');
   function pop(text, cls) {
     const d = document.createElement('div'); d.className = 'dc-pop ' + (cls || ''); d.textContent = text;
@@ -92,7 +99,7 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
   const realReady = A.mark3dReady; A.mark3dReady = () => {};
   let p3 = 0, pWorld = 0, pCars = 0;
   const progress = () => A.load3dProgress && A.load3dProgress(Math.min(0.99, p3 * 0.25 + pWorld * 0.45 + pCars * 0.3));
-  const SKY = { rush: 'venice_sunset', night: 'moonless_golf', free: 'potsdamer_platz', race: 'potsdamer_platz' };
+  const SKY = { rush: 'venice_sunset', night: 'moonless_golf', chase: 'moonless_golf', free: 'potsdamer_platz', race: 'potsdamer_platz' };
   // Time Attack route (checkpoint centres on the roads), par time in seconds
   const ROUTE = [[0, 100], [0, -300], [-200, -300], [-200, -713], [-713, -713], [-713, 0], [-400, 0], [0, 0], [200, 0], [200, 300], [0, 300]];
   const PAR = 120;
@@ -108,6 +115,7 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     let done = 0;
     await Promise.all(ids.map((id) => loadCar(id).then((m) => { got[id] = m; done++; pCars = done / ids.length; progress(); })));
     carModels = got;
+    police = new Police(V.scene, carModels.windshift, V.quality);
     traffic = new Traffic(V.scene, ['skipjack', 'quickstep', 'broadside', 'windshift'].map((id) => carModels[id]), V.quality === 'high' ? 18 : 10);
     sky = new Sky();
     // Sky.js gets far brighter than the city at high sun: give it its own gain so a midday sky stays blue, not white
@@ -133,14 +141,14 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     setTime('rush');
     realReady();
     syncWallet();
-    window.__dc = { world, V, get car() { return car; }, finish() { timeLeft = 0.01; } };
+    window.__dc = { world, V, get car() { return car; }, finish() { timeLeft = 0.01; } }; window.__dcPolice = police; window.__dc.step = (n) => { for (let i = 0; i < n && A.state === 'playing'; i++) update(1 / 60); };
   }).catch((e) => console.error('Drift City 3D init failed', e));
 
   const sunDir = new THREE.Vector3(-0.6, 0.55, 0.45).normalize();
   function setTime(mode) {
     if (!V) return;
-    nightMode = mode === 'night';
-    const t = TOD[mode] || TOD.rush;
+    nightMode = mode === 'night' || mode === 'chase';
+    const t = TOD[mode === 'chase' ? 'night' : mode] || TOD.rush;
     V.setSky(SKY[mode] || 'venice_sunset', { bg: false }).catch(() => {});   // HDR = reflections and soft light only
     if (sky) {
       const u = sky.material.uniforms;
@@ -159,7 +167,7 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     if (traffic) traffic.setLights(nightMode);
     if (carMesh) for (const m of carMesh.lights) m.emissiveIntensity = nightMode ? (m.userData.head ? 4 : 2.5) : (m.userData.head ? 0.4 : 0.6);
     if (carMesh && carMesh.glow) carMesh.glow.material.opacity = nightMode ? 0.85 : 0.25;
-    if (V.bloom) V.bloom.strength = nightMode ? 0.7 : 0.4;
+    if (V.bloom) V.bloom.strength = nightMode ? 0.45 : 0.4;
     if (headlight) headlight.intensity = nightMode ? 60 : 0;
   }
 
@@ -308,6 +316,8 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     hud.style.display = '';
     el.time.style.display = A.mode === 'free' ? 'none' : '';
     el.race.style.display = A.mode === 'race' ? '' : 'none';
+    el.chase.style.display = A.mode === 'chase' ? '' : 'none';
+    if (police) { if (A.mode === 'chase') police.reset(car); else police.stop(); }
     for (const g of gates) g.visible = false;
     race = null; if (ghostMesh) ghostMesh.root.visible = false;
     if (A.mode === 'race') {
@@ -317,7 +327,7 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
       showGates();
     }
     startAudio();
-    pop(A.mode === 'free' ? 'FREE ROAM — find the tokens' : 'GO! Drift to score', 'big');
+    pop(A.mode === 'free' ? 'FREE ROAM — find the tokens' : A.mode === 'chase' ? '🚨 COPS INCOMING — keep moving!' : 'GO! Drift to score', 'big');
   };
   function showGates() { gates.forEach((g, i) => { g.visible = race && (i === race.cp || i === race.cp + 1); if (g.visible) g.material.opacity = i === race.cp ? 0.95 : 0.35; }); }
   const fmtT = (t) => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
@@ -365,7 +375,8 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
       stats: [['Time', dnf ? 'DNF' : fmtT(t)], ['Race points', racePts.toLocaleString()], ['Drift & stunts', Math.floor(s - racePts).toLocaleString()], ['Best chain', Math.floor(bestChain).toLocaleString()], ['Near misses', nearMisses], ['Coins earned', '🪙 ' + Math.floor(s / 40).toLocaleString()]],
     });
   }
-  A.liveScore = () => (A.mode === 'free' || A.mode === 'race' ? { score: 0 } : { score: Math.floor(score + chain), text: `${A.mode === 'night' ? 'Midnight' : 'Rush'} · best chain ${Math.floor(bestChain).toLocaleString()}` });
+  A.liveScore = () => (A.mode === 'free' || A.mode === 'race' ? { score: 0 } : { score: Math.floor(score + chain), text: A.mode === 'chase' ? `Hot Pursuit · heat ${police ? police.heat : 1} · quit` : `${A.mode === 'night' ? 'Midnight' : 'Rush'} · best chain ${Math.floor(bestChain).toLocaleString()}` });
+  A.onMenu = () => { if (police) police.stop(); };
   A.onQuitSave = () => bankCoins(true);
 
   function endRun() {
@@ -378,6 +389,22 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     A.gameOver({
       score: s, seconds: RUSH_TIME, text: `${A.mode === 'night' ? 'Midnight' : 'Rush'} · ${car.spec.name}`,
       stats: [['Best chain', Math.floor(bestChain).toLocaleString()], ['Near misses', nearMisses], ['Tokens', tokensRun], ['Longest jump', maxAir.toFixed(1) + ' s'], ['Top speed trap', topTrap ? topTrap + ' km/h' : '—'], ['Coins earned', '🪙 ' + Math.floor(s / 40).toLocaleString()]],
+    });
+  }
+
+  function busted() {
+    const t = police.t, heat = police.heat;
+    if (chain > 200) pop(`BUSTED — chain lost`, 'bad');
+    chain = 0; chainMult = 1; chainT = 0;
+    if (t >= 60) A.unlock('chase60');
+    if (heat >= 5) A.unlock('heat5');
+    const s = Math.floor(score);
+    bankCoins(true); stopAudio();
+    police.active = false;
+    A.sfx('hurt'); A.shake(10);
+    A.gameOver({
+      score: s, seconds: Math.round(t), text: `Hot Pursuit · ${fmtT(t)} · heat ${heat}`,
+      stats: [['Survived', fmtT(t)], ['Heat level', '★'.repeat(heat)], ['Best chain', Math.floor(bestChain).toLocaleString()], ['Near misses', nearMisses], ['Longest jump', maxAir.toFixed(1) + ' s'], ['Coins earned', '🪙 ' + Math.floor(s / 40).toLocaleString()]],
     });
   }
 
@@ -413,6 +440,12 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     const steps = Math.ceil(dt / (1 / 120));
     for (let i = 0; i < steps; i++) car.update(dt / steps, inp);
     traffic.update(dt, car);
+    if (A.mode === 'chase' && police) {
+      if (police.update(dt, car)) { busted(); return; }
+      score += dt * 60 * police.heat;                     // every second on the run pays, more at higher heat
+      if (police.heat > (police.lastHeat || 1)) { pop(`🚨 HEAT ${police.heat} — more cops!`, 'bad'); A.sfx('power'); }
+      police.lastHeat = police.heat;
+    }
     const kmh = car.speed * 3.6;
     const mult = A.mode === 'night' ? 1.25 : 1;
 
@@ -481,7 +514,7 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     }
     // timer / coins
     if (race) { if (raceUpdate(dt)) return; }
-    else if (A.mode !== 'free') {
+    else if (A.mode !== 'free' && A.mode !== 'chase') {
       timeLeft -= dt;
       if (timeLeft <= 0) { timeLeft = 0; endRun(); return; }
     }
@@ -536,7 +569,12 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     el.n2o.style.width = Math.round(car.nitro * 100) + '%';
     el.n2o.classList.toggle('on', car.boosting); hud.classList.toggle('boost', car.boosting); hud.classList.toggle('fast', kmh > 170);
     el.score.textContent = Math.floor(score).toLocaleString();
-    if (A.mode === 'race') el.time.textContent = '';
+    if (A.mode === 'chase' && police) {
+      el.time.textContent = fmtT(police.t).replace(/\.\d$/, ''); el.time.classList.remove('low');
+      el.heat.textContent = '★'.repeat(police.heat) + '☆'.repeat(Math.max(0, police.max - police.heat));
+      el.bust.style.width = Math.round(police.busted * 100) + '%';
+      el.chase.classList.toggle('danger', police.busted > 0.05);
+    } else if (A.mode === 'race') el.time.textContent = '';
     else if (A.mode !== 'free') { const t = Math.ceil(timeLeft); el.time.textContent = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); el.time.classList.toggle('low', t <= 15); }
     el.zone.textContent = zoneName(car.pos.x, car.pos.z) + ' · ' + car.spec.name;
     if (chain > 0) { el.chain.style.opacity = 1; el.chainPts.textContent = Math.floor(chain).toLocaleString(); el.chainMult.textContent = '×' + chainMult + (straightT > 0 ? ' · banking…' : ''); }
@@ -550,13 +588,14 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     g.drawImage(minimap, (-car.pos.x - 900) * ms * (k / ms), (-car.pos.z - 900) * ms * (k / ms), 1800 * k, 1800 * k);
     for (const t of world.tokens) if (!t.got) { g.fillStyle = '#5eead4'; g.beginPath(); g.arc((t.x - car.pos.x) * k, (t.z - car.pos.z) * k, 3, 0, 7); g.fill(); }
     for (const t of world.traps) { g.fillStyle = '#ff2d55'; g.fillRect((t.x - car.pos.x) * k - 2, (t.z - car.pos.z) * k - 2, 4, 4); }
+    if (police && police.active) for (const cp of police.cops) { g.fillStyle = Math.sin(cp.phase) > 0 ? '#ff2030' : '#3b82f6'; g.beginPath(); g.arc((cp.car.pos.x - car.pos.x) * k, (cp.car.pos.z - car.pos.z) * k, 4.5, 0, 7); g.fill(); }
     g.restore();
     g.fillStyle = '#fff'; g.beginPath(); g.moveTo(S / 2, S / 2 - 7); g.lineTo(S / 2 - 5, S / 2 + 5); g.lineTo(S / 2 + 5, S / 2 + 5); g.fill();
     g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2); g.stroke();
   }
 
   // ── engine + tyre audio (WebAudio, follows the site's mute setting) ──
-  let ac = null, eng = null, engGain = null, filt = null, screechGain = null, nodes = [];
+  let ac = null, eng = null, engGain = null, filt = null, screechGain = null, nodes = [], siren = null, sirenGain = null;
   const muted = () => { try { return JSON.parse(localStorage.getItem('nk_muted') || 'false'); } catch (_) { return false; } };
   function startAudio() {
     try {
@@ -575,8 +614,10 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
       const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 1.4;
       screechGain = ac.createGain(); screechGain.gain.value = 0;
       noise.connect(bp); bp.connect(screechGain); screechGain.connect(ac.destination);
-      eng.start(); eng2.start(); noise.start();
-      nodes = [eng, eng2, noise]; eng._two = eng2;
+      const sir = ac.createOscillator(); sir.type = 'triangle'; sir.frequency.value = 700;
+      sirenGain = ac.createGain(); sirenGain.gain.value = 0; sir.connect(sirenGain); sirenGain.connect(ac.destination); siren = sir;
+      eng.start(); eng2.start(); noise.start(); sir.start();
+      nodes = [eng, eng2, noise, sir]; eng._two = eng2;
     } catch (_) { ac = null; }
   }
   function stopAudio() { for (const n of nodes) { try { n.stop(); } catch (_) {} } nodes = []; eng = null; }
@@ -591,8 +632,14 @@ import { CARS, PAINTS, Car, loadCar, makeCarMesh, Traffic } from './car.js';
     engGain.gain.setTargetAtTime(m * (0.05 + inp.throttle * 0.06), ac.currentTime, 0.05);
     const sc = car.onGround && car.speed > 6 ? Math.min(1, Math.max(0, (car.slip - 0.18) * 3)) : 0;
     screechGain.gain.setTargetAtTime(m * sc * 0.09, ac.currentTime, 0.04);
+    if (siren && sirenGain) {
+      const on = A.mode === 'chase' && police && police.active;
+      const near = on ? Math.max(0, 1 - police.nearest / 160) : 0;
+      siren.frequency.setTargetAtTime(Math.sin(A.time * 5) > 0 ? 960 : 640, ac.currentTime, 0.02);
+      sirenGain.gain.setTargetAtTime(m * near * near * 0.05, ac.currentTime, 0.08);
+    }
   }
-  A.onPause = () => { if (engGain) engGain.gain.value = 0; if (screechGain) screechGain.gain.value = 0; };
+  A.onPause = () => { if (engGain) engGain.gain.value = 0; if (screechGain) screechGain.gain.value = 0; if (sirenGain) sirenGain.gain.value = 0; };
 
   A.run(update, render);
 })();

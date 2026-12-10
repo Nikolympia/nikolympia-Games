@@ -397,7 +397,8 @@ export function buildWorld(scene, renderer, onProgress) {
     stars.visible = on;
     for (const m of boardMats) m.emissiveIntensity = on ? 0.9 : 0.15;
     for (const m of neonMats) m.emissiveIntensity = on ? 3.2 : 0.35;
-    M.road.roughness = on ? 0.55 : 1; M.road.envMapIntensity = on ? 1.6 : 1;   // rain-slick look at night
+    M.road.roughness = on ? 0.72 : 1; M.road.envMapIntensity = on ? 0.35 : 1;   // a damp sheen at night without washing the street out
+    M.walk.envMapIntensity = on ? 0.4 : 1;
     for (const m of facadeMats) m.emissiveIntensity = on ? 1.35 : 0;
     glowMat.emissiveIntensity = on ? 1.4 : 0;
     white.emissive = new THREE.Color(on ? 0x161616 : 0);

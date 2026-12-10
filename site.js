@@ -61,7 +61,7 @@ const GAMES_DB = {
   'drift-city': {
     id: 'drift-city', name: 'Drift City', url: 'games/drift-city/', img: 'covers/drift-city.jpg',
     tags: ['Racing', 'Driving', '3D', 'Open world'], cat: 'action',
-    desc: 'Open-world drifting in a real-textured 3D city: chain drifts up to ×6, launch off ramps, flash speed traps, thread traffic and unlock six cars. Sunset, midnight and free-roam modes.',
+    desc: 'Open-world drifting in a real-textured 3D city: chain drifts up to ×6, launch off ramps, flash speed traps, outrun police in Hot Pursuit and unlock six cars. Sunset, midnight, police chase, time attack and free-roam modes.',
     pitch: 'Drift a real 3D city: chains, jumps, speed traps, six cars.',
     sessionHint: '3-min rushes · or free roam', vibe: 'deep', live: true, isNew: true,
   },
@@ -1014,7 +1014,7 @@ function renderAllGamesGrid() {
 }
 
 // ─── ARCADE PROFILE (XP / level / achievements, written by games/nk-arcade.js) ───
-const ACH_TOTALS = { 'drift-city': 11, 'neon-serpent': 11, 'stack-storm': 11, 'shatter-break': 10, 'astro-rampage': 10, 'pulse-runner': 10, 'fusion-2048': 10, 'last-bastion': 10, 'crypt-delver': 10 };
+const ACH_TOTALS = { 'drift-city': 13, 'neon-serpent': 11, 'stack-storm': 11, 'shatter-break': 10, 'astro-rampage': 10, 'pulse-runner': 10, 'fusion-2048': 10, 'last-bastion': 10, 'crypt-delver': 10 };
 const LEVEL_TITLES = [[1, 'Rookie'], [5, 'Challenger'], [10, 'Contender'], [15, 'Elite'], [25, 'Champion'], [40, 'Legend'], [60, 'Mythic']];
 function nkLevel(xp) { return Math.floor(Math.sqrt(xp / 60)) + 1; }
 function nkXpFor(lv) { return (lv - 1) * (lv - 1) * 60; }

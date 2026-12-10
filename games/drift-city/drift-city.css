@@ -42,3 +42,11 @@
 .dc-garage-col{margin-top:.8rem;padding-top:.7rem;border-top:1px solid var(--border)}
 .dc-garage-col .nk-mode-row{grid-template-columns:repeat(3,minmax(0,1fr))}
 #nk-modes .nk-mode-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Hot Pursuit: heat stars + BUSTED meter */
+.dc-chase{position:absolute;top:120px;left:50%;transform:translateX(-50%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.dc-chase span{font-size:22px;letter-spacing:3px;color:#fde047;text-shadow:0 0 12px rgba(253,224,71,.55)}
+.dc-bust{position:relative;width:220px;height:12px;border-radius:6px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.2);overflow:hidden;opacity:.35;transition:opacity .2s}
+.dc-bust i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#3b82f6,#ef4444);transition:width .1s}
+.dc-bust small{position:absolute;inset:0;font-size:9px;font-weight:900;letter-spacing:.3em;line-height:12px;color:#fff}
+.dc-chase.danger .dc-bust{opacity:1;animation:dcPulse .35s infinite alternate}
+@media (max-width:760px){.dc-chase{top:96px}.dc-chase span{font-size:16px}.dc-bust{width:150px}}

@@ -18,20 +18,50 @@ export const PAINTS = ['#e2462c', '#2f7fe0', '#e8a81c', '#22b04a', '#b02bd6', '#
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map();
 export function loadCar(id, onProgress) {
-  if (!cache.has(id)) cache.set(id, new Promise((res, rej) => loader.load('./cars/' + id + '.glb', (g) => res(g.scene), (e) => onProgress && e.total && onProgress(e.loaded / e.total), rej)));
+  if (!cache.has(id)) cache.set(id, new Promise((res, rej) => loader.load('./cars/' + id + '.glb', (g) => { const sp = CARS.find((c) => c.id === id); g.scene.userData.basePaint = sp ? sp.paint : null; res(g.scene); }, (e) => onProgress && e.total && onProgress(e.loaded / e.total), rej)));
   return cache.get(id);
+}
+
+// The car models are palette-compressed: every opaque part shares one material and picks its colour from a
+// small palette texture through its UVs. Body paint is found by sampling that texel and matching it to the
+// model's factory colour; lights are the parts with a red (tail) or white-blue (head) emissive colour.
+const paletteCache = new WeakMap();
+function paletteColor(mesh, mat) {
+  const img = mat.map && mat.map.image, uv = mesh.geometry && mesh.geometry.attributes.uv;
+  if (!img || !uv || !img.width) return null;
+  let px = paletteCache.get(img);
+  if (!px) {
+    try { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d'); g.drawImage(img, 0, 0); px = { d: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height }; paletteCache.set(img, px); } catch (_) { return null; }
+  }
+  const u = uv.getX(0), v = uv.getY(0);
+  const x = Math.min(px.w - 1, Math.max(0, Math.floor(u * px.w))), y = Math.min(px.h - 1, Math.max(0, Math.floor((mat.map.flipY ? 1 - v : v) * px.h)));
+  const i = (y * px.w + x) * 4;
+  return [px.d[i], px.d[i + 1], px.d[i + 2]];
+}
+function isPaint(mesh, mat, base) {
+  if (!base || mat.transparent || (mat.emissive && mat.emissive.r + mat.emissive.g + mat.emissive.b > 0.05)) return false;
+  const c = paletteColor(mesh, mat); if (!c) return false;
+  const h = parseInt(String(base).slice(1), 16), br = (h >> 16) & 255, bg = (h >> 8) & 255, bb = h & 255;   // sRGB, like the palette pixels
+  return Math.hypot(c[0] - br, c[1] - bg, c[2] - bb) < 70;
 }
 
 /** A drivable (or traffic) car instance: clones the model, finds wheels and the paint material. */
 export function makeCarMesh(src, paint) {
   const root = src.clone(true);
+  const base = src.userData.basePaint;
   const wheels = {}; let paintMat = null;
+  const pm = new THREE.MeshPhysicalMaterial({ name: 'paint', color: new THREE.Color(paint), metalness: 0.6, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.5 });
   root.traverse((o) => {
     if (o.isMesh) {
       o.castShadow = true; o.receiveShadow = true;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       o.material = mats.map((m) => {
         const c = m.clone();
+        const e = m.emissive || { r: 0, g: 0, b: 0 };
+        if (isPaint(o, m, base)) { paintMat = pm; return pm; }
+        if (e.r > 0.3 && e.g < 0.1 && e.b < 0.15) { c.emissive = new THREE.Color(0xff1a1a); c.emissiveIntensity = 0.5; c.userData.tail = true; return c; }
+        if (e.b > 0.5 && e.b >= e.r) { c.emissive = new THREE.Color(0xfff3d6); c.emissiveIntensity = 0.4; c.userData.head = true; return c; }
+        if (m.transparent) { c.envMapIntensity = 1.6; return c; }
         if (/paint/i.test(m.name)) {
           // glossy clear-coat car paint: metallic base + a mirror-like lacquer layer on top
           const pm = new THREE.MeshPhysicalMaterial({ name: m.name, color: new THREE.Color(paint), metalness: 0.6, roughness: 0.38, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.5 });
