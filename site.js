@@ -996,6 +996,7 @@ document.addEventListener('click', e => {
 // ─── GAME CARDS ───
 const GAME_FILTERS = [
   { id: 'all', label: '🎮 All' },
+  { id: 'quick', label: '⚡ Quick play' },
   { id: 'multi', label: '👥 Multiplayer' },
   { id: 'action', label: '⚔️ Action' },
   { id: 'arcade', label: '🕹️ Arcade' },
@@ -1010,6 +1011,7 @@ function filteredGames() {
   let list = Object.values(GAMES_DB).filter((g) => g.live).sort((a, b) => GRID_ORDER.indexOf(a.id) - GRID_ORDER.indexOf(b.id));
   if (gameFilter === 'new') list = list.filter((g) => g.isNew);
   else if (gameFilter === 'multi') list = list.filter((g) => g.multi);
+  else if (gameFilter === 'quick') list = list.filter((g) => g.vibe === 'quick');
   else if (gameFilter !== 'all') list = list.filter((g) => g.cat === gameFilter);
   if (gameSearch) {
     const q = gameSearch.toLowerCase();
@@ -1022,7 +1024,7 @@ function renderGameFilters() {
   if (!el) return;
   const all = Object.values(GAMES_DB).filter((g) => g.live);
   el.innerHTML = GAME_FILTERS.map((f) => {
-    const n = f.id === 'all' ? all.length : f.id === 'new' ? all.filter((g) => g.isNew).length : f.id === 'multi' ? all.filter((g) => g.multi).length : all.filter((g) => g.cat === f.id).length;
+    const n = f.id === 'all' ? all.length : f.id === 'new' ? all.filter((g) => g.isNew).length : f.id === 'multi' ? all.filter((g) => g.multi).length : f.id === 'quick' ? all.filter((g) => g.vibe === 'quick').length : all.filter((g) => g.cat === f.id).length;
     if (!n) return '';
     return `<button type="button" class="games-chip${gameFilter === f.id ? ' active' : ''}" data-filter="${f.id}">${f.label} <span>${n}</span></button>`;
   }).join('');
