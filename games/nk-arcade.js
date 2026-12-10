@@ -897,7 +897,12 @@
     $('#nk-name').addEventListener('change', (e) => { const n = sanitizeName(e.target.value); lsSet('nk_player_name', n); renderLb(); });
 
     // ── Shake ──
-    A.shake = function (amt) { A.shakeAmt = Math.max(A.shakeAmt, amt); };
+    const coarse = global.matchMedia && matchMedia('(pointer:coarse)').matches;
+    A.shake = function (amt) {
+      A.shakeAmt = Math.max(A.shakeAmt, amt);
+      // phones: a short buzz on big hits (skipped when the site is muted)
+      if (coarse && amt >= 6 && navigator.vibrate && !lsGet('nk_muted', false)) { try { navigator.vibrate(Math.min(70, Math.round(amt * 4))); } catch (_) {} }
+    };
 
     // ── Loop ──
     let lastT = performance.now();
