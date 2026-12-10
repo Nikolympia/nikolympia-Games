@@ -247,7 +247,7 @@ import * as THREE from 'three';
     g.strokeStyle = '#fff'; g.lineWidth = 6; g.strokeRect(3, 3, 122, 122);
     g.globalAlpha = 0.18; g.lineWidth = 2; g.beginPath(); g.moveTo(64, 8); g.lineTo(64, 120); g.moveTo(8, 64); g.lineTo(120, 64); g.stroke();
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    tileMat = new THREE.MeshStandardMaterial({ color: 0x0a0f18, roughness: 0.35, metalness: 0.6, emissive: THEMES[0], emissiveMap: tex, emissiveIntensity: 1.1, envMapIntensity: 0.4 });
+    tileMat = new THREE.MeshStandardMaterial({ color: 0x070a10, roughness: 0.4, metalness: 0.35, emissive: THEMES[0], emissiveMap: tex, emissiveIntensity: 1.1, envMapIntensity: 0.2 });
     const tileGeo = new THREE.BoxGeometry(LW - 0.06, 0.3, L - 0.06);
     tilesIM = new THREE.InstancedMesh(tileGeo, tileMat, VIEW * N + 60); tilesIM.receiveShadow = true; tilesIM.frustumCulled = false; world.add(tilesIM);
     const obsMat = new THREE.MeshStandardMaterial({ color: 0x2a0508, emissive: 0xff2244, emissiveIntensity: 1.0, roughness: 0.4 });
