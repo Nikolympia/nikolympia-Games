@@ -727,3 +727,8 @@ html, body {
     font-size: 0.58rem;
   }
 }
+
+/* phones: keep the height counter clear of the round hub button */
+@media (max-width: 600px) {
+  .uol-hud { padding-left: 50px; }
+}

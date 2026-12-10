@@ -1310,3 +1310,8 @@ html, body {
 .asc-orb.has-3d { background: radial-gradient(circle at 50% 50%, rgba(0, 255, 213, 0.06), transparent 70%); overflow: visible; }
 .asc-orb.has-3d .orb-inner { display: none; }
 .asc-orb.has-3d .orb-label, .asc-orb.has-3d .orb-gain { z-index: 3; }
+
+/* phones: keep the title clear of the round hub button */
+@media (max-width: 700px) {
+  .asc-topbar { padding-left: 56px; }
+}
